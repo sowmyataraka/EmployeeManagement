@@ -28,6 +28,27 @@ pipeline {
             }
         }
 
+        stage('Check Java Environment') {
+            steps {
+                echo 'Checking Java and Maven versions'
+        
+                sh '''
+                    echo "========== JAVA ENVIRONMENT =========="
+                    echo "JAVA_HOME=$JAVA_HOME"
+                    echo "PATH=$PATH"
+        
+                    echo "========== JAVA VERSION =========="
+                    java -version
+        
+                    echo "========== JAVAC VERSION =========="
+                    javac -version
+        
+                    echo "========== MAVEN VERSION =========="
+                    mvn -version
+                '''
+            }
+        }
+
         // 2. Compile on every branch and PR
         stage('Compile') {
             steps {
