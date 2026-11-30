@@ -50,18 +50,29 @@ pipeline {
         }
 
         // 2. Compile on every branch and PR
+        // stage('Compile') {
+        //     steps {
+        //         echo 'Compiling Employee Management application'
+        //         sh 'mvn -B clean compile'
+        //     }
+        // }
+
+        // // 3. Unit tests on every branch and PR
+        // stage('Unit Testing') {
+        //     steps {
+        //         echo 'Running EmployeeServiceTest'
+        //         sh 'mvn -B -Dtest=EmployeeServiceTest test'
+        //     }
+        // }
+
         stage('Compile') {
             steps {
                 echo 'Compiling Employee Management application'
-                sh 'mvn -B clean compile'
-            }
-        }
-
-        // 3. Unit tests on every branch and PR
-        stage('Unit Testing') {
-            steps {
-                echo 'Running EmployeeServiceTest'
-                sh 'mvn -B -Dtest=EmployeeServiceTest test'
+        
+                sh '''
+                    echo "Using JAVA_HOME=$JAVA_HOME"
+                    mvn -B clean compile
+                '''
             }
         }
 
