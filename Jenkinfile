@@ -11,67 +11,93 @@ pipeline {
     options {
         timestamps()
         disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
     stages {
 
-        // 1. Checkout GitHub Repository
+        // 1. Checkout
         stage('Checkout') {
             steps {
-                echo 'Checking out Employee Management repository'
-
-                git branch: 'main',
-                    url: 'https://github.com/sowmyataraka/EmployeeManagement.git'
+                echo "Branch: ${env.BRANCH_NAME}"
+                checkout scm
             }
         }
 
-        // 2. Compile Application
-        stage('Compile') {
+        // 2. Compile, Unit Test and Generate JaCoCo Report
+        stage('Build and Code Coverage') {
             steps {
-                echo 'Compiling Employee Management application'
+                echo 'Running Maven tests and JaCoCo'
 
-                sh 'mvn -B clean compile'
+                sh 'mvn -B clean test jacoco:report'
+
+                sh '''
+                    test -f target/site/jacoco/jacoco.xml
+                    echo "JaCoCo XML report generated successfully"
+                '''
             }
         }
 
-        // 3. Unit Testing - JUnit and Mockito
-        stage('Unit Testing') {
+        // 3. SonarQube Code Analysis
+        stage('SonarQube Analysis') {
             steps {
-                echo 'Running EmployeeServiceTest'
+                echo 'Starting SonarQube analysis'
 
-                sh 'mvn -B -Dtest=EmployeeServiceTest test'
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        mvn -B sonar:sonar \
+                        -Dsonar.projectKey=employee-management-api \
+                        -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                    '''
+                }
             }
         }
 
-        // 4. API Integration Testing - Spring Boot
-       
-stage('API Integration Testing') {
-    steps {
-        echo 'API integration tests are not implemented yet - skipping'
-    }
-}
-    
-        // 5. Full Test Suite
-        stage('Full Test Suite') {
+        // 4. Quality Gate Validation
+        stage('Quality Gate') {
             steps {
-                echo 'Running all unit and integration tests'
+                echo 'Waiting for SonarQube Quality Gate'
 
-                sh 'mvn -B test'
+                timeout(time: 10, unit: 'MINUTES') {
+                    script {
+                        def qualityGate = waitForQualityGate(
+                            abortPipeline: true
+                        )
+
+                        echo "Quality Gate: ${qualityGate.status}"
+                    }
+                }
             }
         }
 
-        // 6. Package Spring Boot JAR
+        // 5. Package Application
         stage('Package Application') {
+            when {
+                anyOf {
+                    branch 'release/*'
+                    branch 'main'
+                    branch 'hotfix/*'
+                }
+            }
             steps {
                 echo 'Packaging Employee Management application'
-
                 sh 'mvn -B package -DskipTests'
             }
         }
 
-        // 7. Archive JAR
+        // 6. Archive Application
         stage('Archive Application') {
+            when {
+                anyOf {
+                    branch 'release/*'
+                    branch 'main'
+                    branch 'hotfix/*'
+                }
+            }
             steps {
+                echo 'Archiving application JAR'
+
                 archiveArtifacts(
                     artifacts: 'target/*.jar',
                     fingerprint: true
@@ -89,18 +115,23 @@ stage('API Integration Testing') {
                 testResults: 'target/surefire-reports/TEST-*.xml',
                 allowEmptyResults: true
             )
+
+            archiveArtifacts(
+                artifacts: 'target/site/jacoco/**',
+                allowEmptyArchive: true
+            )
         }
 
         success {
-            echo 'SUCCESS: Employee Management pipeline completed!'
+            echo "SUCCESS: Pipeline completed for ${env.BRANCH_NAME}"
         }
 
         failure {
-            echo 'FAILURE: Please check Jenkins console output and test reports.'
+            echo "FAILURE: Pipeline failed for ${env.BRANCH_NAME}"
         }
 
         cleanup {
-            echo 'Employee Management pipeline execution completed.'
+            echo 'Pipeline execution completed.'
         }
     }
 }
