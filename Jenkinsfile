@@ -1,10 +1,12 @@
 
 pipeline {
 
-    agent any
+    agent {
+        label 'employee-1'
+    }
 
     tools {
-        jdk 'JDK21'
+        jdk 'JDK-21'
         maven 'Maven3'
     }
 
@@ -51,9 +53,9 @@ pipeline {
             when {
                 anyOf {
                     branch 'develop'
-                    branch 'release/*'
+                    branch pattern: 'release/.*', comparator: 'REGEXP'
                     branch 'main'
-                    branch 'hotfix/*'
+                    branch pattern: 'hotfix/.*', comparator: 'REGEXP'
                     changeRequest()
                 }
             }
@@ -69,16 +71,13 @@ pipeline {
             when {
                 anyOf {
                     branch 'develop'
-                    branch 'release/*'
+                    branch pattern: 'release/.*', comparator: 'REGEXP'
                     branch 'main'
-                    branch 'hotfix/*'
+                    branch pattern: 'hotfix/.*', comparator: 'REGEXP'
                 }
             }
             steps {
                 echo 'API Integration Testing'
-
-                // Enable when integration tests are implemented.
-                // sh 'mvn -B verify -Pintegration-tests'
 
                 echo 'Integration tests are not implemented yet'
             }
@@ -89,9 +88,9 @@ pipeline {
             when {
                 anyOf {
                     branch 'develop'
-                    branch 'release/*'
+                    branch pattern: 'release/.*', comparator: 'REGEXP'
                     branch 'main'
-                    branch 'hotfix/*'
+                    branch pattern: 'hotfix/.*', comparator: 'REGEXP'
                     changeRequest()
                 }
             }
@@ -112,9 +111,9 @@ pipeline {
             when {
                 anyOf {
                     branch 'develop'
-                    branch 'release/*'
+                    branch pattern: 'release/.*', comparator: 'REGEXP'
                     branch 'main'
-                    branch 'hotfix/*'
+                    branch pattern: 'hotfix/.*', comparator: 'REGEXP'
                     changeRequest()
                 }
             }
@@ -136,9 +135,9 @@ pipeline {
             when {
                 anyOf {
                     branch 'develop'
-                    branch 'release/*'
+                    branch pattern: 'release/.*', comparator: 'REGEXP'
                     branch 'main'
-                    branch 'hotfix/*'
+                    branch pattern: 'hotfix/.*', comparator: 'REGEXP'
                     changeRequest()
                 }
             }
@@ -161,9 +160,9 @@ pipeline {
         stage('Package Application') {
             when {
                 anyOf {
-                    branch 'release/*'
+                    branch pattern: 'release/.*', comparator: 'REGEXP'
                     branch 'main'
-                    branch 'hotfix/*'
+                    branch pattern: 'hotfix/.*', comparator: 'REGEXP'
                 }
             }
             steps {
@@ -177,9 +176,9 @@ pipeline {
         stage('Archive Application') {
             when {
                 anyOf {
-                    branch 'release/*'
+                    branch pattern: 'release/.*', comparator: 'REGEXP'
                     branch 'main'
-                    branch 'hotfix/*'
+                    branch pattern: 'hotfix/.*', comparator: 'REGEXP'
                 }
             }
             steps {
