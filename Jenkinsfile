@@ -17,7 +17,7 @@ pipeline {
 
     stages {
 
-        // 1. Checkout the branch or PR revision detected by Jenkins
+        // 1. Checkout
         stage('Checkout') {
             steps {
                 echo "Branch: ${env.BRANCH_NAME}"
@@ -28,42 +28,25 @@ pipeline {
             }
         }
 
-        // 2. Compile on every branch and PR
+        // 2. Compile
         stage('Compile') {
             steps {
                 echo 'Compiling Employee Management application'
+
                 sh 'mvn -B clean compile'
             }
         }
 
-        // 3. Unit tests on every branch and PR
+        // 3. Unit Testing
         stage('Unit Testing') {
             steps {
                 echo 'Running EmployeeServiceTest'
+
                 sh 'mvn -B -Dtest=EmployeeServiceTest test'
             }
         }
 
-        // 4. Integration testing - develop and above
-        stage('API Integration Testing') {
-            when {
-                anyOf {
-                    branch 'develop'
-                    branch 'release/*'
-                    branch 'main'
-                    branch 'hotfix/*'
-                }
-            }
-            steps {
-                echo 'Integration testing stage'
-
-                // Replace this command when integration tests
-                // have been implemented.
-                echo 'Integration tests are not implemented yet'
-            }
-        }
-
-        // 5. Full test suite - develop and above
+        // 4. Full Test Suite
         stage('Full Test Suite') {
             when {
                 anyOf {
@@ -75,12 +58,106 @@ pipeline {
                 }
             }
             steps {
-                echo 'Running complete unit and integration test suite'
+                echo 'Running complete unit test suite'
+
                 sh 'mvn -B test'
             }
         }
 
-        // 6. Package Spring Boot JAR
+        // 5. API Integration Testing
+        stage('API Integration Testing') {
+            when {
+                anyOf {
+                    branch 'develop'
+                    branch 'release/*'
+                    branch 'main'
+                    branch 'hotfix/*'
+                }
+            }
+            steps {
+                echo 'API Integration Testing'
+
+                // Enable when integration tests are implemented.
+                // sh 'mvn -B verify -Pintegration-tests'
+
+                echo 'Integration tests are not implemented yet'
+            }
+        }
+
+        // 6. JaCoCo Code Coverage
+        stage('Code Coverage') {
+            when {
+                anyOf {
+                    branch 'develop'
+                    branch 'release/*'
+                    branch 'main'
+                    branch 'hotfix/*'
+                    changeRequest()
+                }
+            }
+            steps {
+                echo 'Generating JaCoCo coverage report'
+
+                sh 'mvn -B jacoco:report'
+
+                sh '''
+                    test -f target/site/jacoco/jacoco.xml
+                    echo "JaCoCo report generated successfully"
+                '''
+            }
+        }
+
+        // 7. SonarQube Analysis
+        stage('SonarQube Analysis') {
+            when {
+                anyOf {
+                    branch 'develop'
+                    branch 'release/*'
+                    branch 'main'
+                    branch 'hotfix/*'
+                    changeRequest()
+                }
+            }
+            steps {
+                echo 'Starting SonarQube analysis'
+
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        mvn -B sonar:sonar \
+                        -Dsonar.projectKey=employee-management-api \
+                        -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                    '''
+                }
+            }
+        }
+
+        // 8. Quality Gate
+        stage('Quality Gate') {
+            when {
+                anyOf {
+                    branch 'develop'
+                    branch 'release/*'
+                    branch 'main'
+                    branch 'hotfix/*'
+                    changeRequest()
+                }
+            }
+            steps {
+                echo 'Waiting for SonarQube Quality Gate'
+
+                timeout(time: 10, unit: 'MINUTES') {
+                    script {
+                        def qualityGate = waitForQualityGate(
+                            abortPipeline: true
+                        )
+
+                        echo "Quality Gate: ${qualityGate.status}"
+                    }
+                }
+            }
+        }
+
+        // 9. Package Application
         stage('Package Application') {
             when {
                 anyOf {
@@ -91,11 +168,12 @@ pipeline {
             }
             steps {
                 echo 'Packaging Employee Management application'
+
                 sh 'mvn -B package -DskipTests'
             }
         }
 
-        // 7. Archive JAR
+        // 10. Archive Application
         stage('Archive Application') {
             when {
                 anyOf {
@@ -105,6 +183,8 @@ pipeline {
                 }
             }
             steps {
+                echo 'Archiving application JAR'
+
                 archiveArtifacts(
                     artifacts: 'target/*.jar',
                     fingerprint: true
@@ -121,6 +201,11 @@ pipeline {
             junit(
                 testResults: 'target/surefire-reports/TEST-*.xml',
                 allowEmptyResults: true
+            )
+
+            archiveArtifacts(
+                artifacts: 'target/site/jacoco/**',
+                allowEmptyArchive: true
             )
         }
 
