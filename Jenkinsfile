@@ -263,6 +263,29 @@
 //             }
 //         }
 
+
+stage('JaCoCo Code Coverage') {
+    steps {
+        echo 'Generating JaCoCo Code Coverage Report'
+
+        sh '''
+            mvn -B jacoco:report
+        '''
+
+        sh '''
+            echo "Checking JaCoCo execution data..."
+
+            ls -l target/jacoco.exec
+
+            test -s target/jacoco.exec
+            test -f target/site/jacoco/jacoco.xml
+            test -f target/site/jacoco/index.html
+        '''
+
+        echo 'JaCoCo coverage report generated successfully'
+    }
+}
+
         
 
 // // stage('SonarQube Analysis') {
@@ -401,192 +424,4 @@
 
 
 
-pipeline {
-
-    agent any
-
-    tools {
-        jdk 'JDK21'
-        maven 'Maven3'
-    }
-
-    options {
-        timestamps()
-        disableConcurrentBuilds()
-        skipDefaultCheckout(true)
-        buildDiscarder(logRotator(numToKeepStr: '10'))
-    }
-
-    stages {
-
-        // 1. Git Checkout
-        stage('Checkout') {
-            steps {
-                echo "Branch: ${env.BRANCH_NAME}"
-                checkout scm
-            }
-        }
-
-        // 2. Check Java and Maven
-        stage('Check Java Environment') {
-            steps {
-                echo 'Checking Java and Maven versions'
-
-                sh '''
-                    java -version
-                    javac -version
-                    mvn -version
-                '''
-            }
-        }
-
-        // 3. Unit Testing
-        stage('Unit Testing') {
-            steps {
-                echo 'Running Employee Management Unit Tests'
-
-                sh '''
-                    mvn -B clean test
-                '''
-            }
-
-            post {
-                always {
-                    junit(
-                        testResults: 'target/surefire-reports/TEST-*.xml',
-                        allowEmptyResults: true
-                    )
-                }
-            }
-        }
-
-        // 4. JaCoCo Code Coverage
-        
-stage('JaCoCo Code Coverage') {
-    steps {
-        echo 'Generating JaCoCo Code Coverage Report'
-
-        sh '''
-            mvn -B jacoco:report
-        '''
-
-        sh '''
-            echo "Checking JaCoCo execution data..."
-
-            ls -l target/jacoco.exec
-
-            test -s target/jacoco.exec
-            test -f target/site/jacoco/jacoco.xml
-            test -f target/site/jacoco/index.html
-        '''
-
-        echo 'JaCoCo coverage report generated successfully'
-    }
-}
-
-
-        // 5. SonarQube Analysis
-        stage('SonarQube Analysis') {
-            steps {
-                echo 'Starting SonarQube Analysis'
-
-                withSonarQubeEnv('sonar-server') {
-                    sh '''
-                        mvn -B \
-                        org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
-                        -Dsonar.projectKey=employee-management-api \
-                        -Dsonar.projectName=EmployeeManagement \
-                        -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-                    '''
-                }
-            }
-        }
-
-        // 6. SonarQube Quality Gate
-        stage('Quality Gate') {
-            steps {
-                echo 'Waiting for SonarQube Quality Gate'
-
-                timeout(time: 10, unit: 'MINUTES') {
-                    script {
-                        def qualityGate = waitForQualityGate()
-
-                        echo "Quality Gate Status: ${qualityGate.status}"
-
-                        if (qualityGate.status != 'OK') {
-                            error "SonarQube Quality Gate failed: ${qualityGate.status}"
-                        }
-                    }
-                }
-            }
-        }
-
-        // 7. Package Application
-        stage('Package Application') {
-            when {
-                anyOf {
-                    branch 'main'
-                    branch pattern: 'release/*', comparator: 'GLOB'
-                    branch pattern: 'hotfix/*', comparator: 'GLOB'
-                }
-            }
-
-            steps {
-                echo 'Packaging Employee Management Application'
-
-                sh '''
-                    mvn -B package -DskipTests
-                '''
-            }
-        }
-
-        // 8. Archive Application
-        stage('Archive Application') {
-            when {
-                anyOf {
-                    branch 'main'
-                    branch pattern: 'release/*', comparator: 'GLOB'
-                    branch pattern: 'hotfix/*', comparator: 'GLOB'
-                }
-            }
-
-            steps {
-                echo 'Archiving Employee Management Application'
-
-                archiveArtifacts(
-                    artifacts: 'target/*.jar',
-                    fingerprint: true
-                )
-            }
-        }
-    }
-
-    // Post Build Actions
-    post {
-
-        always {
-            echo 'Publishing Test and Coverage Reports'
-
-            archiveArtifacts(
-                artifacts: 'target/site/jacoco/**',
-                allowEmptyArchive: true,
-                fingerprint: true
-            )
-        }
-
-        success {
-            echo "SUCCESS: Pipeline completed for ${env.BRANCH_NAME}"
-        }
-
-        failure {
-            echo "FAILURE: Pipeline failed for ${env.BRANCH_NAME}"
-
-            echo 'Check Jenkins console output and SonarQube Quality Gate.'
-        }
-
-        cleanup {
-            echo 'Pipeline execution completed'
-        }
-    }
-}
 
