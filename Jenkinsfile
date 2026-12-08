@@ -286,23 +286,38 @@ pipeline {
         }
 
         // 5. SonarQube Quality Gate
+        // stage('Quality Gate') {
+        //     steps {
+        //         echo 'Waiting for SonarQube Quality Gate'
+
+        //         timeout(time: 10, unit: 'MINUTES') {
+        //             script {
+        //                 def qualityGate = waitForQualityGate()
+
+        //                 echo "Quality Gate Status: ${qualityGate.status}"
+
+        //                 if (qualityGate.status != 'OK') {
+        //                     error "SonarQube Quality Gate failed: ${qualityGate.status}"
+        //                 }
+        //             }
+        //         }
+        //     }
+        // }
         stage('Quality Gate') {
-            steps {
-                echo 'Waiting for SonarQube Quality Gate'
+    steps {
+        timeout(time: 5, unit: 'MINUTES') {
+            script {
+                def qg = waitForQualityGate()
 
-                timeout(time: 10, unit: 'MINUTES') {
-                    script {
-                        def qualityGate = waitForQualityGate()
-
-                        echo "Quality Gate Status: ${qualityGate.status}"
-
-                        if (qualityGate.status != 'OK') {
-                            error "SonarQube Quality Gate failed: ${qualityGate.status}"
-                        }
-                    }
+                if (qg.status != 'OK') {
+                    error "SONARQUBE QUALITY GATE: FAILED"
+                } else {
+                    echo "SONARQUBE QUALITY GATE: PASSED"
                 }
             }
         }
+    }
+}
 
         // 6. Package Application
         stage('Package Application') {
