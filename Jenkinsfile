@@ -263,20 +263,21 @@ pipeline {
             }
         }
 
-        stage('SonarQube Analysis') {
-            steps {
-                echo 'Starting SonarQube analysis'
+        
+        
+stage('SonarQube Analysis') {
+    steps {
+        echo 'Starting SonarQube analysis'
 
-                withSonarQubeEnv('SonarQube') {
-                    sh '''
-                        mvn -B sonar:sonar \
-                          -Dsonar.projectKey=employee-management-api \
-                          -Dsonar.projectName="Employee Management" \
-                          -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-                    '''
-                }
-            }
+        withSonarQubeEnv('sonar-server') {
+            sh '''
+                mvn sonar:sonar
+            '''
         }
+    }
+}
+
+
 
         stage('Quality Gate') {
             steps {
