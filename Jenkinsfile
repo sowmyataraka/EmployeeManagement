@@ -266,13 +266,26 @@ pipeline {
         
         
 
+// stage('SonarQube Analysis') {
+//     steps {
+//         echo 'Starting SonarQube analysis'
+
+//         withSonarQubeEnv('sonar-server') {
+//             sh '''
+//                 mvn sonar:sonar
+//             '''
+//         }
+//     }
+// }
 stage('SonarQube Analysis') {
     steps {
         echo 'Starting SonarQube analysis'
 
         withSonarQubeEnv('sonar-server') {
             sh '''
-                mvn sonar:sonar
+                mvn -B clean \
+                org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
+                -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
             '''
         }
     }
