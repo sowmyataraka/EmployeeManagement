@@ -265,7 +265,8 @@ pipeline {
 
         
         
-s/* tage('SonarQube Analysis') {
+
+stage('SonarQube Analysis') {
     steps {
         echo 'Starting SonarQube analysis'
 
@@ -275,22 +276,9 @@ s/* tage('SonarQube Analysis') {
             '''
         }
     }
-} */
-         
-stage('SonarQube Analysis') {
-    steps {
-        echo 'Starting SonarQube analysis'
-
-        withSonarQubeEnv('sonar-server') {
-            sh '''
-                mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar
-            '''
-        }
-    }
 }
 
-
-
+    
 
         stage('Quality Gate') {
             steps {
