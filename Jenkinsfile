@@ -82,7 +82,18 @@ pipeline {
 
 
         // 5. Full integration and unit test suite
-        stage('Full Test Suite') {
+    
+        // stage('Full Test Suite') {
+        //     when {
+        //         anyOf {
+        //             branch 'develop'
+        //             branch 'release/*'
+        //             branch 'main'
+        //             branch 'hotfix/*'
+        //             changeRequest()
+        //         }
+            }
+      stage('Full Test Suite') {
     when {
         expression {
             env.GIT_BRANCH == 'origin/main' ||
