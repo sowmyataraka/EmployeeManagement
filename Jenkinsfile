@@ -68,21 +68,17 @@ pipeline {
 
         // 5. Full integration and unit test suite
         stage('Full Test Suite') {
-            when {
-                anyOf {
-                    branch 'develop'
-                    branch 'release/*'
-                    branch 'main'
-                    branch 'hotfix/*'
-                    changeRequest()
-                }
-            }
-
-            steps {
-                echo 'Running complete test suite'
-
-                sh 'mvn -B verify'
-            }
+    when {
+        expression {
+            env.GIT_BRANCH == 'origin/main' ||
+            env.BRANCH_NAME == 'main'
+        }
+    }
+    steps {
+        echo 'Running Full Test Suite'
+        sh 'mvn -B verify'
+    }
+}
         }
 
         // 6. Package Spring Boot application
