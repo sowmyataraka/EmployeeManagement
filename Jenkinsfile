@@ -210,6 +210,196 @@
 // }
 
 
+// pipeline {
+
+//     agent any
+
+//     tools {
+//         jdk 'JDK21'
+//         maven 'Maven3'
+//     }
+
+//     options {
+//         timestamps()
+//         disableConcurrentBuilds()
+//         skipDefaultCheckout(true)
+//         buildDiscarder(logRotator(numToKeepStr: '10'))
+//     }
+
+//     stages {
+
+//         stage('Checkout') {
+//             steps {
+//                 echo "Branch: ${env.BRANCH_NAME}"
+//                 checkout scm
+//             }
+//         }
+
+//         stage('Check Java Environment') {
+//             steps {
+//                 sh '''
+//                     java -version
+//                     javac -version
+//                     mvn -version
+//                 '''
+//             }
+//         }
+
+//         stage('Compile and Test') {
+//             steps {
+//                 echo 'Compiling and running tests with JaCoCo'
+
+//                 sh '''
+//                     mvn -B clean \
+//                       org.jacoco:jacoco-maven-plugin:0.8.13:prepare-agent \
+//                       verify \
+//                       org.jacoco:jacoco-maven-plugin:0.8.13:report
+//                 '''
+
+//                 sh '''
+//                     test -f target/site/jacoco/jacoco.xml
+//                     test -f target/site/jacoco/index.html
+//                 '''
+//             }
+//         }
+
+        
+
+// // stage('SonarQube Analysis') {
+// //     steps {
+// //         echo 'Starting SonarQube analysis'
+
+// //         withSonarQubeEnv('sonar-server') {
+// //             sh '''
+// //                 mvn sonar:sonar
+// //             '''
+// //         }
+// //     }
+// // }
+// stage('SonarQube Analysis') {
+//     steps {
+//         echo 'Starting SonarQube analysis'
+
+//         withSonarQubeEnv('sonar-server') {
+//             sh '''
+//                 mvn -B clean \
+//                 org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
+//                 -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+//             '''
+//         }
+//     }
+// }
+
+    
+
+//         stage('Quality Gate') {
+//             steps {
+//                 echo 'Waiting for SonarQube Quality Gate'
+
+//                 timeout(time: 10, unit: 'MINUTES') {
+//                     script {
+//                         def qualityGate =
+//                             waitForQualityGate()
+
+//                         echo "Quality Gate: ${qualityGate.status}"
+
+//                         if (qualityGate.status != 'OK') {
+//                             error(
+//                                 "Pipeline failed: SonarQube Quality Gate is ${qualityGate.status}"
+//                             )
+//                         }
+//                     }
+//                 }
+//             }
+//         }
+
+//         stage('Package Application') {
+//             when {
+//                 anyOf {
+//                     branch 'main'
+//                     branch pattern: 'release/*', comparator: 'GLOB'
+//                     branch pattern: 'hotfix/*', comparator: 'GLOB'
+//                 }
+//             }
+
+//             steps {
+//                 echo 'Packaging Employee Management application'
+
+//                 sh 'mvn -B package -DskipTests'
+
+//                 echo 'Application packaged successfully'
+//             }
+//         }
+
+//         stage('Archive Application') {
+//             when {
+//                 anyOf {
+//                     branch 'main'
+//                     branch pattern: 'release/*', comparator: 'GLOB'
+//                     branch pattern: 'hotfix/*', comparator: 'GLOB'
+//                 }
+//             }
+
+//             steps {
+//                 archiveArtifacts(
+//                     artifacts: 'target/*.jar',
+//                     fingerprint: true
+//                 )
+//             }
+//         }
+//     }
+
+//     post {
+
+//         always {
+//             echo 'Publishing test and coverage reports'
+
+//             junit(
+//                 testResults: 'target/*-reports/TEST-*.xml',
+//                 allowEmptyResults: true
+//             )
+
+//             script {
+//                 if (fileExists('target/site/jacoco/jacoco.xml')) {
+
+//                     recordCoverage(
+//                         tools: [[
+//                             parser: 'JACOCO',
+//                             pattern: 'target/site/jacoco/jacoco.xml'
+//                         ]],
+//                         id: 'jacoco',
+//                         name: 'JaCoCo Code Coverage'
+//                     )
+
+//                 } else {
+//                     echo 'JaCoCo XML report not found'
+//                 }
+//             }
+
+//             archiveArtifacts(
+//                 artifacts: 'target/site/jacoco/**',
+//                 allowEmptyArchive: true,
+//                 fingerprint: true
+//             )
+//         }
+
+//         success {
+//             echo "SUCCESS: Pipeline completed for ${env.BRANCH_NAME}"
+//         }
+
+//         failure {
+//             echo "FAILURE: Pipeline failed for ${env.BRANCH_NAME}"
+//             echo 'Check Jenkins console output and SonarQube Quality Gate.'
+//         }
+
+//         cleanup {
+//             echo 'Pipeline execution completed'
+//         }
+//     }
+// }
+
+
+
 pipeline {
 
     agent any
@@ -228,6 +418,7 @@ pipeline {
 
     stages {
 
+        // 1. Git Checkout
         stage('Checkout') {
             steps {
                 echo "Branch: ${env.BRANCH_NAME}"
@@ -235,6 +426,7 @@ pipeline {
             }
         }
 
+        // 2. Check Java and Maven
         stage('Check Java Environment') {
             steps {
                 sh '''
@@ -245,74 +437,72 @@ pipeline {
             }
         }
 
-        stage('Compile and Test') {
+        // 3. Unit Testing
+        stage('Unit Testing') {
             steps {
-                echo 'Compiling and running tests with JaCoCo'
+                echo 'Running Employee Management Unit Tests'
 
                 sh '''
-                    mvn -B clean \
-                      org.jacoco:jacoco-maven-plugin:0.8.13:prepare-agent \
-                      verify \
-                      org.jacoco:jacoco-maven-plugin:0.8.13:report
+                    mvn -B clean test
+                '''
+            }
+        }
+
+        // 4. JaCoCo Code Coverage
+        stage('JaCoCo Code Coverage') {
+            steps {
+                echo 'Generating JaCoCo Code Coverage Report'
+
+                sh '''
+                    mvn -B jacoco:report
                 '''
 
                 sh '''
                     test -f target/site/jacoco/jacoco.xml
                     test -f target/site/jacoco/index.html
                 '''
+
+                echo 'JaCoCo report generated successfully'
             }
         }
 
-        
+        // 5. SonarQube Analysis
+        stage('SonarQube Analysis') {
+            steps {
+                echo 'Starting SonarQube Analysis'
 
-// stage('SonarQube Analysis') {
-//     steps {
-//         echo 'Starting SonarQube analysis'
-
-//         withSonarQubeEnv('sonar-server') {
-//             sh '''
-//                 mvn sonar:sonar
-//             '''
-//         }
-//     }
-// }
-stage('SonarQube Analysis') {
-    steps {
-        echo 'Starting SonarQube analysis'
-
-        withSonarQubeEnv('sonar-server') {
-            sh '''
-                mvn -B clean \
-                org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
-                -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-            '''
+                withSonarQubeEnv('sonar-server') {
+                    sh '''
+                        mvn -B \
+                        org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
+                        -Dsonar.projectKey=employee-management-api \
+                        -Dsonar.projectName=EmployeeManagement \
+                        -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                    '''
+                }
+            }
         }
-    }
-}
 
-    
-
+        // 6. SonarQube Quality Gate
         stage('Quality Gate') {
             steps {
                 echo 'Waiting for SonarQube Quality Gate'
 
                 timeout(time: 10, unit: 'MINUTES') {
                     script {
-                        def qualityGate =
-                            waitForQualityGate()
+                        def qualityGate = waitForQualityGate()
 
-                        echo "Quality Gate: ${qualityGate.status}"
+                        echo "Quality Gate Status: ${qualityGate.status}"
 
                         if (qualityGate.status != 'OK') {
-                            error(
-                                "Pipeline failed: SonarQube Quality Gate is ${qualityGate.status}"
-                            )
+                            error "SonarQube Quality Gate failed: ${qualityGate.status}"
                         }
                     }
                 }
             }
         }
 
+        // 7. Package Application
         stage('Package Application') {
             when {
                 anyOf {
@@ -323,14 +513,15 @@ stage('SonarQube Analysis') {
             }
 
             steps {
-                echo 'Packaging Employee Management application'
+                echo 'Packaging Employee Management Application'
 
-                sh 'mvn -B package -DskipTests'
-
-                echo 'Application packaged successfully'
+                sh '''
+                    mvn -B package -DskipTests
+                '''
             }
         }
 
+        // 8. Archive Application
         stage('Archive Application') {
             when {
                 anyOf {
@@ -341,6 +532,8 @@ stage('SonarQube Analysis') {
             }
 
             steps {
+                echo 'Archiving Application JAR'
+
                 archiveArtifacts(
                     artifacts: 'target/*.jar',
                     fingerprint: true
@@ -349,16 +542,19 @@ stage('SonarQube Analysis') {
         }
     }
 
+    // Post Build Actions
     post {
 
         always {
-            echo 'Publishing test and coverage reports'
+            echo 'Publishing Unit Test and Code Coverage Reports'
 
+            // Publish JUnit Test Results
             junit(
-                testResults: 'target/*-reports/TEST-*.xml',
+                testResults: 'target/surefire-reports/TEST-*.xml',
                 allowEmptyResults: true
             )
 
+            // Publish JaCoCo Coverage
             script {
                 if (fileExists('target/site/jacoco/jacoco.xml')) {
 
@@ -376,6 +572,7 @@ stage('SonarQube Analysis') {
                 }
             }
 
+            // Archive Coverage Reports
             archiveArtifacts(
                 artifacts: 'target/site/jacoco/**',
                 allowEmptyArchive: true,
