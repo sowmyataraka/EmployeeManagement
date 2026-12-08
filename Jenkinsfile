@@ -116,43 +116,27 @@ pipeline {
         //         sh 'mvn -B package -DskipTests'
         //     }
         // }
-    //      stage('Package Application') {
-    // when {
-    //     anyOf {
-    //         branch pattern: 'release/*', comparator: 'GLOB'
-    //         branch 'main'
-    //         branch pattern: 'hotfix/*', comparator: 'GLOB'
-    //     }
-    // }
-
-    // steps {
-    //     echo 'Building Spring Boot Application'
-
-    //     sh '''
-    //         mvn clean install -DskipTests=true
-    //     '''
-
-    //     echo 'Application packaged successfully'
-
-    // }
-}
-stage('Package Application') {
+         stage('Package Application') {
     when {
-        expression {
-            env.DETECTED_BRANCH == 'main' ||
-            env.DETECTED_BRANCH.startsWith('release/') ||
-            env.DETECTED_BRANCH.startsWith('hotfix/')
+        anyOf {
+            branch pattern: 'release/*', comparator: 'GLOB'
+            branch 'main'
+            branch pattern: 'hotfix/*', comparator: 'GLOB'
         }
     }
 
     steps {
         echo 'Building Spring Boot Application'
 
-        sh 'mvn -B package -DskipTests'
+        sh '''
+            mvn clean install -DskipTests=true
+        '''
 
         echo 'Application packaged successfully'
+
     }
 }
+
         // 7. Archive JAR
         stage('Archive Application') {
             when {
