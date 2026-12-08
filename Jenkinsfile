@@ -1,4 +1,5 @@
 
+
 pipeline {
 
     agent any
@@ -17,87 +18,55 @@ pipeline {
 
     stages {
 
-        // 1. Checkout the branch or PR revision detected by Jenkins
+        // 1. Checkout source code
         stage('Checkout') {
             steps {
                 echo "Branch: ${env.BRANCH_NAME}"
-                echo "Pull Request ID: ${env.CHANGE_ID ?: 'Not a PR'}"
+                echo "Pull Request: ${env.CHANGE_ID ?: 'Not a PR'}"
                 echo "PR Target: ${env.CHANGE_TARGET ?: 'N/A'}"
 
                 checkout scm
             }
         }
 
+        // 2. Verify Java and Maven
         stage('Check Java Environment') {
-    steps {
-        echo 'Checking Java and Maven versions'
-
-        sh '''
-            echo "========== JAVA ENVIRONMENT =========="
-            echo "JAVA_HOME=$JAVA_HOME"
-
-            echo "========== JAVA VERSION =========="
-            java -version
-
-            echo "========== JAVAC VERSION =========="
-            javac -version
-
-            echo "========== MAVEN VERSION =========="
-            mvn -version
-
-            echo "========== JAVA COMPILER LOCATION =========="
-            which javac
-        '''
-    }
-}
-
-        // 2. Compile on every branch and PR
-        // stage('Compile') {
-        //     steps {
-        //         echo 'Compiling Employee Management application'
-        //         sh 'mvn -B clean compile'
-        //     }
-        // }
-
-        // // 3. Unit tests on every branch and PR
-        // stage('Unit Testing') {
-        //     steps {
-        //         echo 'Running EmployeeServiceTest'
-        //         sh 'mvn -B -Dtest=EmployeeServiceTest test'
-        //     }
-        // }
-
-        stage('Compile') {
             steps {
-                echo 'Compiling Employee Management application'
-        
                 sh '''
-                    echo "Using JAVA_HOME=$JAVA_HOME"
-                    mvn -B clean compile
+                    echo "========== JAVA =========="
+                    echo "JAVA_HOME=$JAVA_HOME"
+                    java -version
+
+                    echo "========== JAVAC =========="
+                    javac -version
+
+                    echo "========== MAVEN =========="
+                    mvn -version
+
+                    echo "========== COMPILER =========="
+                    which javac
                 '''
             }
         }
 
-        // 4. Integration testing - develop and above
-        stage('API Integration Testing') {
-            when {
-                anyOf {
-                    branch 'develop'
-                    branch 'release/*'
-                    branch 'main'
-                    branch 'hotfix/*'
-                }
-            }
+        // 3. Compile application
+        stage('Compile') {
             steps {
-                echo 'Integration testing stage'
-
-                // Replace this command when integration tests
-                // have been implemented.
-                echo 'Integration tests are not implemented yet'
+                echo 'Compiling Employee Management application'
+                sh 'mvn -B clean compile'
             }
         }
 
-        // 5. Full test suite - develop and above
+        // 4. Unit testing on every branch and PR
+        stage('Unit Testing') {
+            steps {
+                echo 'Running unit tests and generating JaCoCo report'
+
+                sh 'mvn -B test jacoco:report'
+            }
+        }
+
+        // 5. Full integration and unit test suite
         stage('Full Test Suite') {
             when {
                 anyOf {
@@ -108,13 +77,15 @@ pipeline {
                     changeRequest()
                 }
             }
+
             steps {
-                echo 'Running complete unit and integration test suite'
-                sh 'mvn -B test'
+                echo 'Running complete test suite'
+
+                sh 'mvn -B verify'
             }
         }
 
-        // 6. Package Spring Boot JAR
+        // 6. Package Spring Boot application
         stage('Package Application') {
             when {
                 anyOf {
@@ -123,8 +94,10 @@ pipeline {
                     branch 'hotfix/*'
                 }
             }
+
             steps {
                 echo 'Packaging Employee Management application'
+
                 sh 'mvn -B package -DskipTests'
             }
         }
@@ -138,6 +111,7 @@ pipeline {
                     branch 'hotfix/*'
                 }
             }
+
             steps {
                 archiveArtifacts(
                     artifacts: 'target/*.jar',
@@ -150,11 +124,38 @@ pipeline {
     post {
 
         always {
-            echo 'Publishing test reports'
+            echo 'Publishing test and coverage reports'
 
+            // Publish JUnit test reports
             junit(
                 testResults: 'target/surefire-reports/TEST-*.xml',
                 allowEmptyResults: true
+            )
+
+            // Publish JaCoCo coverage
+            script {
+                if (fileExists('target/site/jacoco/jacoco.xml')) {
+
+                    recordCoverage(
+                        tools: [[
+                            parser: 'JACOCO',
+                            pattern: 'target/site/jacoco/jacoco.xml'
+                        ]],
+
+                        id: 'jacoco',
+                        name: 'JaCoCo Code Coverage'
+                    )
+
+                } else {
+                    echo 'JaCoCo XML report not found'
+                }
+            }
+
+            // Archive HTML coverage report
+            archiveArtifacts(
+                artifacts: 'target/site/jacoco/**',
+                allowEmptyArchive: true,
+                fingerprint: true
             )
         }
 
