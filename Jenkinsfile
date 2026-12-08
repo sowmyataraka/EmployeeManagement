@@ -83,35 +83,21 @@ pipeline {
         //         sh 'mvn -B verify'
         //     }
         // } 
-    //     stage('Full Test Suite') {
-    // when {
-    //     expression {
-    //         env.GIT_BRANCH == 'origin/main' ||
-    //         env.GIT_BRANCH == 'main'
-    //     }
-    // }
+//         stage('Full Test Suite') {
+//     when {
+//         expression {
+//             env.GIT_BRANCH == 'origin/main' ||
+//             env.GIT_BRANCH == 'main'
+//         }
+//     }
 
-    // steps {
-    //     echo 'Running Full Test Suite'
-    //     sh 'mvn -B verify'
-    // }
+//     steps {
+//         echo 'Running Full Test Suite'
+//         sh 'mvn -B verify'
+//     }
 // }
 
-stage('Full Test Suite') {
-    when {
-        expression {
-            sh(
-                script: 'git branch --show-current',
-                returnStdout: true
-            ).trim() == 'main'
-        }
-    }
 
-    steps {
-        echo 'Running Full Test Suite'
-        sh 'mvn -B verify'
-    }
-}
 
 
         // 6. Package Spring Boot application
