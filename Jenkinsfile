@@ -264,7 +264,15 @@ pipeline {
         }
 
         
-        
+stage('Compile and Test') {
+    steps {
+        echo 'Running tests and generating code coverage'
+
+        sh '''
+            mvn clean org.jacoco:jacoco-maven-plugin:0.8.13:prepare-agent verify org.jacoco:jacoco-maven-plugin:0.8.13:report
+        '''
+    }
+}        
 
 // stage('SonarQube Analysis') {
 //     steps {
