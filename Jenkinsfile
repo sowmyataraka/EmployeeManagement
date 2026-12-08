@@ -83,19 +83,19 @@ pipeline {
         //         sh 'mvn -B verify'
         //     }
         // } 
-//         stage('Full Test Suite') {
-//     when {
-//         expression {
-//             env.GIT_BRANCH == 'origin/main' ||
-//             env.GIT_BRANCH == 'main'
-//         }
-//     }
+        stage('Full Test Suite') {
+    when {
+        expression {
+            env.GIT_BRANCH == 'origin/main' ||
+            env.GIT_BRANCH == 'main'
+        }
+    }
 
-//     steps {
-//         echo 'Running Full Test Suite'
-//         sh 'mvn -B verify'
-//     }
-// }
+    steps {
+        echo 'Running Full Test Suite'
+        sh 'mvn -B verify'
+    }
+}
 
 
 
@@ -116,21 +116,39 @@ pipeline {
         //         sh 'mvn -B package -DskipTests'
         //     }
         // }
-         stage('Package Application') {
+    //      stage('Package Application') {
+    // when {
+    //     anyOf {
+    //         branch pattern: 'release/*', comparator: 'GLOB'
+    //         branch 'main'
+    //         branch pattern: 'hotfix/*', comparator: 'GLOB'
+    //     }
+    // }
+
+    // steps {
+    //     echo 'Building Spring Boot Application'
+
+    //     sh '''
+    //         mvn clean install -DskipTests=true
+    //     '''
+
+    //     echo 'Application packaged successfully'
+
+    // }
+}
+stage('Package Application') {
     when {
-        anyOf {
-            branch pattern: 'release/*', comparator: 'GLOB'
-            branch 'main'
-            branch pattern: 'hotfix/*', comparator: 'GLOB'
+        expression {
+            env.DETECTED_BRANCH == 'main' ||
+            env.DETECTED_BRANCH.startsWith('release/') ||
+            env.DETECTED_BRANCH.startsWith('hotfix/')
         }
     }
 
     steps {
         echo 'Building Spring Boot Application'
 
-        sh '''
-            mvn clean install -DskipTests=true
-        '''
+        sh 'mvn -B package -DskipTests'
 
         echo 'Application packaged successfully'
     }
