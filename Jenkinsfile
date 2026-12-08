@@ -107,47 +107,71 @@ pipeline {
             }
         }
 
-        // 6. Package Application
-        stage('Package Application') {
-            when {
-                anyOf {
-                    branch 'main'
-                    branch pattern: 'release/*', comparator: 'GLOB'
-                    branch pattern: 'hotfix/*', comparator: 'GLOB'
-                }
-            }
+    //     // 6. Package Application
+    //     stage('Package Application') {
+    //         when {
+    //             anyOf {
+    //                 branch 'main'
+    //                 branch pattern: 'release/*', comparator: 'GLOB'
+    //                 branch pattern: 'hotfix/*', comparator: 'GLOB'
+    //             }
+    //         }
 
-            steps {
-                echo 'Packaging Employee Management Application'
+    //         steps {
+    //             echo 'Packaging Employee Management Application'
 
-                sh '''
-                    mvn -B package -DskipTests
-                '''
+    //             sh '''
+    //                 mvn -B package -DskipTests
+    //             '''
 
-                echo 'Application packaged successfully'
-            }
-        }
+    //             echo 'Application packaged successfully'
+    //         }
+    //     }
 
-        // 7. Archive Application
-        stage('Archive Application') {
-            when {
-                anyOf {
-                    branch 'main'
-                    branch pattern: 'release/*', comparator: 'GLOB'
-                    branch pattern: 'hotfix/*', comparator: 'GLOB'
-                }
-            }
+    //     // 7. Archive Application
+    //     stage('Archive Application') {
+    //         when {
+    //             anyOf {
+    //                 branch 'main'
+    //                 branch pattern: 'release/*', comparator: 'GLOB'
+    //                 branch pattern: 'hotfix/*', comparator: 'GLOB'
+    //             }
+    //         }
 
-            steps {
-                echo 'Archiving application JAR'
+    //         steps {
+    //             echo 'Archiving application JAR'
 
-                archiveArtifacts(
-                    artifacts: 'target/*.jar',
-                    fingerprint: true
-                )
-            }
-        }
+    //             archiveArtifacts(
+    //                 artifacts: 'target/*.jar',
+    //                 fingerprint: true
+    //             )
+    //         }
+    //     }
+    // }
+
+// 6. Package Application
+stage('Package Application') {
+    steps {
+        echo 'Packaging Employee Management Application'
+
+        sh 'mvn -B package -DskipTests'
+
+        echo 'Application packaged successfully'
     }
+}
+
+// 7. Archive Application
+stage('Archive Application') {
+    steps {
+        echo 'Archiving application JAR'
+
+        archiveArtifacts(
+            artifacts: 'target/*.jar',
+            fingerprint: true
+        )
+    }
+}
+
 
     // Post Build Actions
     post {
