@@ -400,6 +400,7 @@
 
 
 
+p
 pipeline {
 
     agent any
@@ -429,6 +430,8 @@ pipeline {
         // 2. Check Java and Maven
         stage('Check Java Environment') {
             steps {
+                echo 'Checking Java and Maven versions'
+
                 sh '''
                     java -version
                     javac -version
@@ -446,6 +449,15 @@ pipeline {
                     mvn -B clean test
                 '''
             }
+
+            post {
+                always {
+                    junit(
+                        testResults: 'target/surefire-reports/TEST-*.xml',
+                        allowEmptyResults: true
+                    )
+                }
+            }
         }
 
         // 4. JaCoCo Code Coverage
@@ -454,10 +466,11 @@ pipeline {
                 echo 'Generating JaCoCo Code Coverage Report'
 
                 sh '''
-                    mvn -B jacoco:report
+                    mvn -B org.jacoco:jacoco-maven-plugin:0.8.13:report
                 '''
 
                 sh '''
+                    test -f target/jacoco.exec
                     test -f target/site/jacoco/jacoco.xml
                     test -f target/site/jacoco/index.html
                 '''
@@ -532,7 +545,7 @@ pipeline {
             }
 
             steps {
-                echo 'Archiving Application JAR'
+                echo 'Archiving Employee Management Application'
 
                 archiveArtifacts(
                     artifacts: 'target/*.jar',
@@ -546,37 +559,8 @@ pipeline {
     post {
 
         always {
-            echo 'Publishing Unit Test and Code Coverage Reports'
+            echo 'Publishing Test and Coverage Reports'
 
-            // Publish JUnit Test Results
-            junit(
-                testResults: 'target/surefire-reports/TEST-*.xml',
-                allowEmptyResults: true
-            )
-
-            // Publish JaCoCo Coverage
-            
-stage('JaCoCo Code Coverage') {
-    steps {
-        echo 'Generating JaCoCo Code Coverage Report'
-
-        sh '''
-            mvn -B \
-            org.jacoco:jacoco-maven-plugin:0.8.13:report
-        '''
-
-        sh '''
-            test -f target/jacoco.exec
-            test -f target/site/jacoco/jacoco.xml
-            test -f target/site/jacoco/index.html
-        '''
-
-        echo 'JaCoCo Code Coverage Generated Successfully'
-    }
-}
-
-
-            // Archive Coverage Reports
             archiveArtifacts(
                 artifacts: 'target/site/jacoco/**',
                 allowEmptyArchive: true,
@@ -590,6 +574,7 @@ stage('JaCoCo Code Coverage') {
 
         failure {
             echo "FAILURE: Pipeline failed for ${env.BRANCH_NAME}"
+
             echo 'Check Jenkins console output and SonarQube Quality Gate.'
         }
 
@@ -598,3 +583,4 @@ stage('JaCoCo Code Coverage') {
         }
     }
 }
+
