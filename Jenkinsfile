@@ -83,20 +83,53 @@ pipeline {
         //         sh 'mvn -B verify'
         //     }
         // } 
+//         stage('Full Test Suite') {
+//     when {
+//         expression {
+//             env.GIT_BRANCH == 'origin/main' ||
+//             env.GIT_BRANCH == 'main'
+//         }
+//     }
+
+//     steps {
+//         echo 'Running Full Test Suite'
+//         sh 'mvn -B verify'
+//     }
+// }
         stage('Full Test Suite') {
     when {
-        expression {
-            env.GIT_BRANCH == 'origin/main' ||
-            env.GIT_BRANCH == 'main'
+        anyOf {
+            branch 'main'
+            expression {
+                env.GIT_BRANCH == 'origin/main'
+            }
         }
     }
 
     steps {
         echo 'Running Full Test Suite'
-        sh 'mvn -B verify'
+
+        sh '''
+            mvn -B clean verify
+        '''
+
+        echo 'Full Test Suite Completed Successfully'
+    }
+
+    post {
+        success {
+            echo 'All verification tests passed'
+        }
+
+        failure {
+            echo 'Full Test Suite Failed'
+        }
+
+        always {
+            junit 'target/surefire-reports/*.xml'
+        }
     }
 }
-
         // 6. Package Spring Boot application
         // stage('Package Application') {
         //     when {
