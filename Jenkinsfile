@@ -461,23 +461,29 @@ pipeline {
         }
 
         // 4. JaCoCo Code Coverage
-        stage('JaCoCo Code Coverage') {
-            steps {
-                echo 'Generating JaCoCo Code Coverage Report'
+        
+stage('JaCoCo Code Coverage') {
+    steps {
+        echo 'Generating JaCoCo Code Coverage Report'
 
-                sh '''
-                    mvn -B org.jacoco:jacoco-maven-plugin:0.8.13:report
-                '''
+        sh '''
+            mvn -B jacoco:report
+        '''
 
-                sh '''
-                    test -f target/jacoco.exec
-                    test -f target/site/jacoco/jacoco.xml
-                    test -f target/site/jacoco/index.html
-                '''
+        sh '''
+            echo "Checking JaCoCo execution data..."
 
-                echo 'JaCoCo report generated successfully'
-            }
-        }
+            ls -l target/jacoco.exec
+
+            test -s target/jacoco.exec
+            test -f target/site/jacoco/jacoco.xml
+            test -f target/site/jacoco/index.html
+        '''
+
+        echo 'JaCoCo coverage report generated successfully'
+    }
+}
+
 
         // 5. SonarQube Analysis
         stage('SonarQube Analysis') {
