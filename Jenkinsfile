@@ -555,22 +555,26 @@ pipeline {
             )
 
             // Publish JaCoCo Coverage
-            script {
-                if (fileExists('target/site/jacoco/jacoco.xml')) {
+            
+stage('JaCoCo Code Coverage') {
+    steps {
+        echo 'Generating JaCoCo Code Coverage Report'
 
-                    recordCoverage(
-                        tools: [[
-                            parser: 'JACOCO',
-                            pattern: 'target/site/jacoco/jacoco.xml'
-                        ]],
-                        id: 'jacoco',
-                        name: 'JaCoCo Code Coverage'
-                    )
+        sh '''
+            mvn -B \
+            org.jacoco:jacoco-maven-plugin:0.8.13:report
+        '''
 
-                } else {
-                    echo 'JaCoCo XML report not found'
-                }
-            }
+        sh '''
+            test -f target/jacoco.exec
+            test -f target/site/jacoco/jacoco.xml
+            test -f target/site/jacoco/index.html
+        '''
+
+        echo 'JaCoCo Code Coverage Generated Successfully'
+    }
+}
+
 
             // Archive Coverage Reports
             archiveArtifacts(
