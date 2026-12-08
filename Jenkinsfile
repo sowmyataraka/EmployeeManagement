@@ -303,21 +303,27 @@ pipeline {
         //         }
         //     }
         // }
-        stage('Quality Gate') {
+        
+stage('Quality Gate') {
     steps {
+        echo 'Waiting for SonarQube Quality Gate result...'
+
         timeout(time: 5, unit: 'MINUTES') {
             script {
-                def qg = waitForQualityGate()
+                def qualityGate = waitForQualityGate()
 
-                if (qg.status != 'OK') {
-                    error "SONARQUBE QUALITY GATE: FAILED"
+                if (qualityGate.status == 'OK') {
+                    echo 'QUALITY GATE: PASSED'
+                    echo 'SonarQube Quality Gate Status: SUCCESS'
                 } else {
-                    echo "SONARQUBE QUALITY GATE: PASSED"
+                    echo "QUALITY GATE: FAILED - ${qualityGate.status}"
+                    error "SonarQube Quality Gate failed!"
                 }
             }
         }
     }
 }
+
 
         // 6. Package Application
         stage('Package Application') {
