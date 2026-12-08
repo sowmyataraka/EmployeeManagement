@@ -1,4 +1,5 @@
 
+```groovy
 pipeline {
 
     agent {
@@ -6,8 +7,12 @@ pipeline {
     }
 
     tools {
-        jdk 'JDK-21'
         maven 'Maven3'
+    }
+
+    environment {
+        JAVA_HOME = '/usr/lib/jvm/java-21-openjdk-21.0.13.1.2-1.2.el9.x86_64'
+        PATH = "${JAVA_HOME}/bin:${env.PATH}"
     }
 
     options {
@@ -22,8 +27,14 @@ pipeline {
         stage('Check Environment') {
             steps {
                 echo 'Checking Java and Maven versions'
-                sh 'java -version'
-                sh 'mvn -version'
+                sh '''
+                    echo "JAVA_HOME=$JAVA_HOME"
+                    which java
+                    which javac
+                    java -version
+                    javac -version
+                    mvn -version
+                '''
             }
         }
 
@@ -104,3 +115,4 @@ pipeline {
         }
     }
 }
+```
