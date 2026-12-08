@@ -58,13 +58,28 @@ pipeline {
         }
 
         // 4. Unit testing on every branch and PR
+        // stage('Unit Testing') {
+        //     steps {
+        //         echo 'Running unit tests and generating JaCoCo report'
+
+        //         sh 'mvn -B test jacoco:report'
+        //     }
+        // }
+
+        
         stage('Unit Testing') {
             steps {
                 echo 'Running unit tests and generating JaCoCo report'
-
-                sh 'mvn -B test jacoco:report'
+        
+                sh '''
+                    mvn -B \
+                      org.jacoco:jacoco-maven-plugin:0.8.13:prepare-agent \
+                      test \
+                      org.jacoco:jacoco-maven-plugin:0.8.13:report
+                '''
             }
         }
+
 
         // 5. Full integration and unit test suite
         stage('Full Test Suite') {
