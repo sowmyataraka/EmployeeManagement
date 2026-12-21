@@ -195,8 +195,12 @@
 // }
 
 
-pipeline {
 
+
+
+
+
+pipeline {
     agent any
 
     tools {
@@ -212,68 +216,73 @@ pipeline {
     }
 
     environment {
-
-        // SonarQube Configuration
         SONAR_PROJECT_KEY = 'employee-management-api'
         SONAR_PROJECT_NAME = 'EmployeeManagement'
 
-        // AWS ECR Configuration
         AWS_REGION = 'eu-west-2'
-        AWS_ACCOUNT_ID = 'REPLACE_WITH_12_DIGIT_AWS_ACCOUNT_ID'
+        AWS_ACCOUNT_ID = 'REPLACE_WITH_YOUR_12_DIGIT_AWS_ACCOUNT_ID'
         ECR_REPOSITORY = 'employee-management-api'
+
         ECR_REGISTRY = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
     }
 
     stages {
 
-        // 1. Checkout Source Code
+        // 1. CHECKOUT
         stage('Checkout') {
             steps {
                 checkout scm
 
                 script {
-                    env.BUILD_BRANCH = env.BRANCH_NAME ?: 'unknown'
+                    def detectedBranch = env.BRANCH_NAME ?: env.GIT_BRANCH
+
+                    if (!detectedBranch) {
+                        detectedBranch = sh(
+                            script: "git branch -r --contains HEAD | grep -v -- '->' | head -n 1",
+                            returnStdout: true
+                        ).trim()
+                    }
+
+                    env.BUILD_BRANCH = (detectedBranch ?: 'unknown')
+                        .replaceFirst(/^origin\//, '')
+                        .replaceFirst(/^remotes\/origin\//, '')
 
                     env.GIT_COMMIT_ID = sh(
                         script: 'git rev-parse --short=12 HEAD',
                         returnStdout: true
                     ).trim()
 
-                    // Unique image version
                     env.IMAGE_TAG = "build-${BUILD_NUMBER}-${env.GIT_COMMIT_ID}"
-
-                    env.IMAGE_URI =
-                        "${env.ECR_REGISTRY}/${env.ECR_REPOSITORY}:${env.IMAGE_TAG}"
+                    env.IMAGE_URI = "${env.ECR_REGISTRY}/${env.ECR_REPOSITORY}:${env.IMAGE_TAG}"
 
                     echo "Branch: ${env.BUILD_BRANCH}"
-                    echo "Git Commit: ${env.GIT_COMMIT_ID}"
-                    echo "Build Number: ${BUILD_NUMBER}"
-                    echo "Image Tag: ${env.IMAGE_TAG}"
-                    echo "Image URI: ${env.IMAGE_URI}"
+                    echo "Commit: ${env.GIT_COMMIT_ID}"
+                    echo "Docker Image: ${env.IMAGE_URI}"
                 }
             }
         }
 
-        // 2. Check Java and Maven
+        // 2. CHECK JAVA ENVIRONMENT
         stage('Check Java Environment') {
             steps {
-                echo 'Checking Java and Maven versions'
-
                 sh '''
-                    echo "========== JAVA ENVIRONMENT =========="
+                    echo "Checking Java Environment..."
                     echo "JAVA_HOME=$JAVA_HOME"
 
                     java -version
                     javac -version
                     mvn -version
+
+                    java -version 2>&1 | grep '21'
+                    javac -version 2>&1 | grep '21'
                 '''
             }
         }
 
-        // 3. Compile, Test and JaCoCo
+        // 3. COMPILE AND TEST
         stage('Compile and Test') {
             steps {
-                echo 'Compiling application and running tests'
+                echo 'Compiling application and running unit tests...'
 
                 sh '''
                     mvn -B clean \
@@ -288,7 +297,7 @@ pipeline {
                     test -f target/site/jacoco/index.html
                 '''
 
-                echo 'Compilation, testing and coverage completed'
+                echo 'Compilation and unit tests completed.'
             }
 
             post {
@@ -301,80 +310,95 @@ pipeline {
             }
         }
 
-        // 4. API Integration Testing
-         when {
-            expression {
-                env.BUILD_BRANCH == 'develop' ||
-                env.BUILD_BRANCH == 'main' ||
-                env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+        // 4. API INTEGRATION TESTING
+        stage('API Integration Testing') {
+            when {
+                expression {
+                    env.BUILD_BRANCH == 'develop' ||
+                    env.BUILD_BRANCH == 'main' ||
+                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+                }
+            }
+
+            steps {
+                echo 'Starting API Integration Testing...'
+
+                // Replace this command with your configured
+                // Maven integration-test profile when available.
+                sh '''
+                    mvn -B verify
+                '''
+
+                echo 'API Integration Testing completed.'
+            }
+
+            post {
+                always {
+                    junit(
+                        testResults: 'target/failsafe-reports/TEST-*.xml',
+                        allowEmptyResults: true
+                    )
+                }
             }
         }
 
-        // 5. SonarQube Analysis
-        // Enable after configuring SonarQube in Jenkins
-
-        // stage('SonarQube Analysis') {
-        //     steps {
-        //         withSonarQubeEnv('sonar-server') {
-        //             sh '''
-        //                 mvn -B \
-        //                 org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
-        //                 -Dsonar.projectKey=$SONAR_PROJECT_KEY \
-        //                 -Dsonar.projectName=$SONAR_PROJECT_NAME \
-        //                 -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-        //             '''
-        //         }
-        //     }
-        // }
-
-        // 6. Package Application
+        // 5. PACKAGE APPLICATION
         stage('Package Application') {
             when {
-                anyOf {
-                    branch 'release/*'
-                    branch 'main'
-                    branch 'hotfix/*'
+                expression {
+                    env.BUILD_BRANCH == 'main' ||
+                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
                 }
             }
 
             steps {
-                echo 'Packaging Employee Management application'
+                echo 'Packaging Employee Management application...'
 
-                sh 'mvn -B package -DskipTests'
+                sh '''
+                    mvn -B package -DskipTests
+                '''
+
+                echo 'Application packaging completed.'
             }
         }
 
-        // 7. Archive Application JAR
+        // 6. ARCHIVE APPLICATION
         stage('Archive Application') {
             when {
-                anyOf {
-                    branch 'release/*'
-                    branch 'main'
-                    branch 'hotfix/*'
+                expression {
+                    env.BUILD_BRANCH == 'main' ||
+                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
                 }
             }
 
             steps {
+                echo 'Archiving JAR file...'
+
                 archiveArtifacts(
                     artifacts: 'target/*.jar',
+                    allowEmptyArchive: false,
                     fingerprint: true
                 )
+
+                echo 'JAR archived successfully.'
             }
         }
 
-        // 8. Build and Push Image to AWS ECR using Jib
+        // 7. BUILD AND PUSH DOCKER IMAGE TO ECR
         stage('Build and Push Docker Image to ECR') {
             when {
-                anyOf {
-                    branch 'release/*'
-                    branch 'main'
-                    branch 'hotfix/*'
+                expression {
+                    env.BUILD_BRANCH == 'main' ||
+                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
                 }
             }
 
             steps {
-                echo 'Starting Docker-daemon-free image build using Jib'
+                echo 'Building and pushing Docker image to AWS ECR...'
 
                 withCredentials([
                     usernamePassword(
@@ -383,58 +407,46 @@ pipeline {
                         passwordVariable: 'AWS_SECRET_ACCESS_KEY'
                     )
                 ]) {
-
                     sh '''
-                        set +x
                         set -eu
 
                         export AWS_DEFAULT_REGION="$AWS_REGION"
 
-                        echo "Checking AWS identity"
-
+                        echo "Checking AWS identity..."
                         aws sts get-caller-identity
 
-                        echo "Checking ECR repository"
-
+                        echo "Checking ECR repository..."
                         aws ecr describe-repositories \
-                            --region "$AWS_REGION" \
                             --repository-names "$ECR_REPOSITORY" \
-                            >/dev/null
+                            --region "$AWS_REGION"
 
-                        echo "Authenticating with AWS ECR"
-
-                        ECR_PASSWORD=$(aws ecr get-login-password \
-                            --region "$AWS_REGION")
-
-                        echo "Building and pushing image with Jib"
-
-                        mvn -B -DskipTests \
+                        echo "Logging in to ECR..."
+                        aws ecr get-login-password \
+                            --region "$AWS_REGION" |
+                        mvn -B compile \
+                            com.google.cloud.tools:jib-maven-plugin:3.4.5:build \
                             -Dimage="$IMAGE_URI" \
                             -Djib.to.auth.username=AWS \
-                            -Djib.to.auth.password="$ECR_PASSWORD" \
-                            com.google.cloud.tools:jib-maven-plugin:3.4.5:build
+                            -Djib.to.auth.password="$(aws ecr get-login-password --region "$AWS_REGION")"
 
-                        unset ECR_PASSWORD
-
-                        echo "Image successfully pushed to ECR"
-                        echo "Image: $IMAGE_URI"
+                        echo "Image pushed: $IMAGE_URI"
                     '''
                 }
             }
         }
 
-        // 9. Verify Image in AWS ECR
+        // 8. VERIFY ECR IMAGE
         stage('Verify ECR Image') {
             when {
-                anyOf {
-                    branch 'release/*'
-                    branch 'main'
-                    branch 'hotfix/*'
+                expression {
+                    env.BUILD_BRANCH == 'main' ||
+                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
                 }
             }
 
             steps {
-                echo 'Verifying pushed image in AWS ECR'
+                echo 'Verifying Docker image in ECR...'
 
                 withCredentials([
                     usernamePassword(
@@ -443,50 +455,27 @@ pipeline {
                         passwordVariable: 'AWS_SECRET_ACCESS_KEY'
                     )
                 ]) {
-
                     sh '''
-                        set +x
                         set -eu
 
                         export AWS_DEFAULT_REGION="$AWS_REGION"
 
                         aws ecr describe-images \
-                            --region "$AWS_REGION" \
                             --repository-name "$ECR_REPOSITORY" \
-                            --image-ids imageTag="$IMAGE_TAG"
+                            --image-ids imageTag="$IMAGE_TAG" \
+                            --region "$AWS_REGION"
 
-                        echo "======================================"
-                        echo "IMAGE VERIFICATION SUCCESSFUL"
-                        echo "IMAGE: $IMAGE_URI"
-                        echo "======================================"
+                        echo "ECR image verification successful."
                     '''
                 }
             }
         }
     }
 
-    // Post Build Actions
+    // 9. POST ACTIONS
     post {
-
         always {
-            echo 'Publishing test and coverage reports'
-
-            script {
-                if (fileExists('target/site/jacoco/jacoco.xml')) {
-
-                    recordCoverage(
-                        tools: [[
-                            parser: 'JACOCO',
-                            pattern: 'target/site/jacoco/jacoco.xml'
-                        ]],
-                        id: 'jacoco',
-                        name: 'JaCoCo Code Coverage'
-                    )
-
-                } else {
-                    echo 'JaCoCo XML report not found'
-                }
-            }
+            echo 'Publishing test and coverage reports...'
 
             archiveArtifacts(
                 artifacts: 'target/site/jacoco/**',
@@ -496,18 +485,18 @@ pipeline {
         }
 
         success {
-            echo "SUCCESS: Pipeline completed for ${env.BUILD_BRANCH}"
-            echo "Git Commit: ${env.GIT_COMMIT_ID}"
-            echo "ECR Image: ${env.IMAGE_URI}"
+            echo "SUCCESS: Pipeline completed for ${env.BUILD_BRANCH ?: 'unknown'}"
+            echo "Git Commit: ${env.GIT_COMMIT_ID ?: 'unknown'}"
+            echo "ECR Image: ${env.IMAGE_URI ?: 'not built'}"
         }
 
         failure {
-            echo "FAILURE: Pipeline failed for ${env.BUILD_BRANCH}"
-            echo 'Check Jenkins console output, AWS ECR permissions and build logs.'
+            echo "FAILURE: Pipeline failed for ${env.BUILD_BRANCH ?: 'unknown'}"
+            echo 'Check Jenkins Console Output for errors.'
         }
 
         cleanup {
-            echo 'Pipeline execution completed'
+            echo 'Pipeline execution completed.'
         }
     }
 }
