@@ -302,19 +302,12 @@ pipeline {
         }
 
         // 4. API Integration Testing
-        stage('API Integration Testing') {
-            when {
-                anyOf {
-                    branch 'develop'
-                    branch 'release/*'
-                    branch 'main'
-                    branch 'hotfix/*'
-                }
-            }
-
-            steps {
-                echo 'Integration testing stage'
-                echo 'Integration tests are not implemented yet'
+         when {
+            expression {
+                env.BUILD_BRANCH == 'develop' ||
+                env.BUILD_BRANCH == 'main' ||
+                env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                env.BUILD_BRANCH ==~ /^hotfix\/.+$/
             }
         }
 
