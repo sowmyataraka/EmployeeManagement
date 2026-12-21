@@ -383,7 +383,13 @@ pipeline {
             steps {
                 echo 'Starting Docker-daemon-free image build using Jib'
 
-                {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'aws-ecr-credentials',
+                        usernameVariable: 'AWS_ACCESS_KEY_ID',
+                        passwordVariable: 'AWS_SECRET_ACCESS_KEY'
+                    )
+                ]) {
 
                     sh '''
                         set +x
@@ -437,7 +443,13 @@ pipeline {
             steps {
                 echo 'Verifying pushed image in AWS ECR'
 
-                {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'aws-ecr-credentials',
+                        usernameVariable: 'AWS_ACCESS_KEY_ID',
+                        passwordVariable: 'AWS_SECRET_ACCESS_KEY'
+                    )
+                ]) {
 
                     sh '''
                         set +x
