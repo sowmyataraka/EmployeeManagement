@@ -200,6 +200,9 @@
 
 
 
+
+
+
 pipeline {
     agent any
 
@@ -216,11 +219,13 @@ pipeline {
     }
 
     environment {
+        // SonarQube configuration
         SONAR_PROJECT_KEY = 'employee-management-api'
         SONAR_PROJECT_NAME = 'EmployeeManagement'
 
-        AWS_REGION = 'eu-west-2'
-        AWS_ACCOUNT_ID = 'REPLACE_WITH_YOUR_12_DIGIT_AWS_ACCOUNT_ID'
+        // AWS configuration
+        AWS_REGION = 'us-east-1'
+        AWS_ACCOUNT_ID = '188046727787'
         ECR_REPOSITORY = 'employee-management-api'
 
         ECR_REGISTRY = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
@@ -310,22 +315,56 @@ pipeline {
             }
         }
 
-        // 4. API INTEGRATION TESTING
-        stage('API Integration Testing') {
-            when {
-                expression {
-                    env.BUILD_BRANCH == 'develop' ||
-                    env.BUILD_BRANCH == 'main' ||
-                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+        // 4. SONARQUBE ANALYSIS
+        stage('SonarQube Analysis') {
+            steps {
+                echo 'Starting SonarQube Analysis...'
+
+                withSonarQubeEnv('sonar-server') {
+                    sh '''
+                        curl --fail --silent --show-error \
+                        "$SONAR_HOST_URL/api/system/status"
+
+                        mvn -B \
+                        org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
+                        -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
+                        -Dsonar.projectName="$SONAR_PROJECT_NAME" \
+                        -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                    '''
+                }
+
+                echo 'SonarQube Analysis completed.'
+            }
+        }
+
+        // 5. QUALITY GATE
+        stage('Quality Gate') {
+            steps {
+                echo 'Waiting for SonarQube Quality Gate...'
+
+                timeout(time: 5, unit: 'MINUTES') {
+                    script {
+                        def qualityGate = waitForQualityGate()
+
+                        echo "Quality Gate Status: ${qualityGate.status}"
+
+                        if (qualityGate.status != 'OK') {
+                            error "SonarQube Quality Gate failed: ${qualityGate.status}"
+                        }
+
+                        echo 'QUALITY GATE: PASSED'
+                    }
                 }
             }
+        }
 
+        // 6. API INTEGRATION TESTING
+        stage('API Integration Testing') {
             steps {
                 echo 'Starting API Integration Testing...'
 
-                // Replace this command with your configured
-                // Maven integration-test profile when available.
+                // Configure actual integration tests in Maven
+                // before relying on this command.
                 sh '''
                     mvn -B verify
                 '''
@@ -343,37 +382,19 @@ pipeline {
             }
         }
 
-        // 5. PACKAGE APPLICATION
+        // 7. PACKAGE APPLICATION
         stage('Package Application') {
-            when {
-                expression {
-                    env.BUILD_BRANCH == 'main' ||
-                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
-                }
-            }
-
             steps {
                 echo 'Packaging Employee Management application...'
 
-                sh '''
-                    mvn -B package -DskipTests
-                '''
+                sh 'mvn -B package -DskipTests'
 
                 echo 'Application packaging completed.'
             }
         }
 
-        // 6. ARCHIVE APPLICATION
+        // 8. ARCHIVE APPLICATION
         stage('Archive Application') {
-            when {
-                expression {
-                    env.BUILD_BRANCH == 'main' ||
-                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
-                }
-            }
-
             steps {
                 echo 'Archiving JAR file...'
 
@@ -387,16 +408,8 @@ pipeline {
             }
         }
 
-        // 7. BUILD AND PUSH DOCKER IMAGE TO ECR
+        // 9. BUILD AND PUSH DOCKER IMAGE TO ECR
         stage('Build and Push Docker Image to ECR') {
-            when {
-                expression {
-                    env.BUILD_BRANCH == 'main' ||
-                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
-                }
-            }
-
             steps {
                 echo 'Building and pushing Docker image to AWS ECR...'
 
@@ -420,14 +433,19 @@ pipeline {
                             --repository-names "$ECR_REPOSITORY" \
                             --region "$AWS_REGION"
 
-                        echo "Logging in to ECR..."
-                        aws ecr get-login-password \
-                            --region "$AWS_REGION" |
-                        mvn -B compile \
+                        echo "Getting ECR login password..."
+                        ECR_PASSWORD=$(aws ecr get-login-password \
+                            --region "$AWS_REGION")
+
+                        echo "Building and pushing image using Jib..."
+
+                        mvn -B \
                             com.google.cloud.tools:jib-maven-plugin:3.4.5:build \
                             -Dimage="$IMAGE_URI" \
                             -Djib.to.auth.username=AWS \
-                            -Djib.to.auth.password="$(aws ecr get-login-password --region "$AWS_REGION")"
+                            -Djib.to.auth.password="$ECR_PASSWORD"
+
+                        unset ECR_PASSWORD
 
                         echo "Image pushed: $IMAGE_URI"
                     '''
@@ -435,16 +453,8 @@ pipeline {
             }
         }
 
-        // 8. VERIFY ECR IMAGE
+        // 10. VERIFY ECR IMAGE
         stage('Verify ECR Image') {
-            when {
-                expression {
-                    env.BUILD_BRANCH == 'main' ||
-                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
-                }
-            }
-
             steps {
                 echo 'Verifying Docker image in ECR...'
 
@@ -472,7 +482,7 @@ pipeline {
         }
     }
 
-    // 9. POST ACTIONS
+    // 11. POST ACTIONS
     post {
         always {
             echo 'Publishing test and coverage reports...'
