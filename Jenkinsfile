@@ -344,6 +344,7 @@ pipeline {
 stage('Package Application') {
     when {
         expression {
+            env.BUILD_BRANCH == 'develop' ||
             env.BUILD_BRANCH == 'main' ||
             env.BUILD_BRANCH ==~ /^release\/.+$/ ||
             env.BUILD_BRANCH ==~ /^hotfix\/.+$/
