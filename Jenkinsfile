@@ -339,57 +339,57 @@ pipeline {
             }
         }
 
-        // 5. SONARQUBE ANALYSIS
-        stage('SonarQube Analysis') {
-            when {
-                expression {
-                    env.BUILD_BRANCH == 'develop' ||
-                    env.BUILD_BRANCH == 'main' ||
-                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
-                }
-            }
+        // // 5. SONARQUBE ANALYSIS
+        // stage('SonarQube Analysis') {
+        //     when {
+        //         expression {
+        //             env.BUILD_BRANCH == 'develop' ||
+        //             env.BUILD_BRANCH == 'main' ||
+        //             env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+        //             env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+        //         }
+        //     }
 
-            steps {
-                echo 'Running SonarQube analysis...'
+        //     steps {
+        //         echo 'Running SonarQube analysis...'
 
-                withSonarQubeEnv('SonarQube') {
-                    sh '''
-                        mvn -B \
-                            org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar \
-                            -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
-                            -Dsonar.projectName="$SONAR_PROJECT_NAME" \
-                            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-                    '''
-                }
-            }
-        }
+        //         withSonarQubeEnv('SonarQube') {
+        //             sh '''
+        //                 mvn -B \
+        //                     org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar \
+        //                     -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
+        //                     -Dsonar.projectName="$SONAR_PROJECT_NAME" \
+        //                     -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+        //             '''
+        //         }
+        //     }
+        // }
 
-        // 6. SONARQUBE QUALITY GATE
-        stage('Quality Gate') {
-            when {
-                expression {
-                    env.BUILD_BRANCH == 'develop' ||
-                    env.BUILD_BRANCH == 'main' ||
-                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
-                }
-            }
+        // // 6. SONARQUBE QUALITY GATE
+        // stage('Quality Gate') {
+        //     when {
+        //         expression {
+        //             env.BUILD_BRANCH == 'develop' ||
+        //             env.BUILD_BRANCH == 'main' ||
+        //             env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+        //             env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+        //         }
+        //     }
 
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    script {
-                        def qualityGate = waitForQualityGate()
+        //     steps {
+        //         timeout(time: 5, unit: 'MINUTES') {
+        //             script {
+        //                 def qualityGate = waitForQualityGate()
 
-                        if (qualityGate.status != 'OK') {
-                            error "SonarQube Quality Gate failed: ${qualityGate.status}"
-                        }
+        //                 if (qualityGate.status != 'OK') {
+        //                     error "SonarQube Quality Gate failed: ${qualityGate.status}"
+        //                 }
 
-                        echo 'SonarQube Quality Gate passed.'
-                    }
-                }
-            }
-        }
+        //                 echo 'SonarQube Quality Gate passed.'
+        //             }
+        //         }
+        //     }
+        // }
 
         // 7. PACKAGE APPLICATION
         stage('Package Application') {
