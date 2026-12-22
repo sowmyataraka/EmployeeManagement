@@ -455,23 +455,52 @@ stage('API Integration Testing') {
         // }
 
         // 7. PACKAGE APPLICATION
-        stage('Package Application') {
-            when {
-                expression {
-                    env.BUILD_BRANCH == 'main' ||
-                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
-                }
-            }
+        // stage('Package Application') {
+        //     when {
+        //         expression {
+        //             env.BUILD_BRANCH == 'main' ||
+        //             env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+        //             env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+        //         }
+        //     }
 
-            steps {
-                echo 'Packaging Employee Management API...'
+        //     steps {
+        //         echo 'Packaging Employee Management API...'
 
-                sh '''
-                    mvn -B -DskipTests package
-                '''
-            }
+        //         sh '''
+        //             mvn -B -DskipTests package
+        //         '''
+        //     }
+        // }
+        // 7. PACKAGE APPLICATION
+stage('Package Application') {
+    when {
+        expression {
+            env.BUILD_BRANCH == 'main' ||
+            env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+            env.BUILD_BRANCH ==~ /^hotfix\/.+$/
         }
+    }
+
+    steps {
+        echo "Packaging Employee Management API for ${env.BUILD_BRANCH}..."
+
+        sh '''
+            set -eu
+
+            mvn -B -DskipTests package
+
+            echo "Checking generated JAR..."
+
+            ls -lh target/*.jar
+
+            test -n "$(find target -maxdepth 1 -type f -name '*.jar' ! -name '*.original' -print -quit)"
+
+            echo "Application packaging completed successfully."
+        '''
+    }
+}
+        
 
         // 8. ARCHIVE JAR
         stage('Archive Application') {
