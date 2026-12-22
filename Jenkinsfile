@@ -492,16 +492,23 @@ stage('Package Application') {
 
             echo "Checking generated JAR..."
 
-            ls -lh target/*.jar
+            JAR_FILE=$(find target -maxdepth 1 \
+                -type f \
+                -name '*.jar' \
+                ! -name '*.original' \
+                -print -quit)
 
-            test -n "$(find target -maxdepth 1 -type f -name '*.jar' ! -name '*.original' -print -quit)"
+            if [ -z "$JAR_FILE" ]; then
+                echo "ERROR: No executable JAR generated!"
+                exit 1
+            fi
+
+            ls -lh "$JAR_FILE"
 
             echo "Application packaging completed successfully."
         '''
     }
 }
-        
-
         // 8. ARCHIVE JAR
         stage('Archive Application') {
             when {
