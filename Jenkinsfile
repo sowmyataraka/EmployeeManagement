@@ -232,33 +232,64 @@ pipeline {
 
     stages {
 
-        // 1. CHECKOUT
-        stage('Checkout') {
-            steps {
-                checkout scm
+        // // 1. CHECKOUT
+        // stage('Checkout') {
+        //     steps {
+        //         checkout scm
 
-                script {
-                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'unknown'
+        //         script {
+        //             def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'unknown'
 
-                    env.BUILD_BRANCH = branch
-                        .replaceFirst(/^origin\//, '')
-                        .replaceFirst(/^refs\/heads\//, '')
-                        .replaceFirst(/^remotes\/origin\//, '')
+        //             env.BUILD_BRANCH = branch
+        //                 .replaceFirst(/^origin\//, '')
+        //                 .replaceFirst(/^refs\/heads\//, '')
+        //                 .replaceFirst(/^remotes\/origin\//, '')
 
-                    env.GIT_COMMIT_ID = sh(
-                        script: 'git rev-parse --short=12 HEAD',
-                        returnStdout: true
-                    ).trim()
+        //             env.GIT_COMMIT_ID = sh(
+        //                 script: 'git rev-parse --short=12 HEAD',
+        //                 returnStdout: true
+        //             ).trim()
 
-                    env.IMAGE_TAG = "build-${BUILD_NUMBER}-${env.GIT_COMMIT_ID}"
-                    env.IMAGE_URI = "${env.ECR_REGISTRY}/${env.ECR_REPOSITORY}:${env.IMAGE_TAG}"
+        //             env.IMAGE_TAG = "build-${BUILD_NUMBER}-${env.GIT_COMMIT_ID}"
+        //             env.IMAGE_URI = "${env.ECR_REGISTRY}/${env.ECR_REPOSITORY}:${env.IMAGE_TAG}"
 
-                    echo "Branch: ${env.BUILD_BRANCH}"
-                    echo "Commit: ${env.GIT_COMMIT_ID}"
-                    echo "Image: ${env.IMAGE_URI}"
-                }
-            }
+        //             echo "Branch: ${env.BUILD_BRANCH}"
+        //             echo "Commit: ${env.GIT_COMMIT_ID}"
+        //             echo "Image: ${env.IMAGE_URI}"
+        //         }
+        //     }
+        // }
+
+// 1. CHECKOUT
+stage('Checkout') {
+    steps {
+        script {
+            // Capture Git plugin checkout information
+            def scmVars = checkout scm
+
+            def branch = scmVars.GIT_BRANCH ?: env.GIT_BRANCH ?: 'unknown'
+
+            env.BUILD_BRANCH = branch
+                .replaceFirst(/^refs\/remotes\/origin\//, '')
+                .replaceFirst(/^remotes\/origin\//, '')
+                .replaceFirst(/^origin\//, '')
+                .replaceFirst(/^refs\/heads\//, '')
+
+            env.GIT_COMMIT_ID = sh(
+                script: 'git rev-parse --short=12 HEAD',
+                returnStdout: true
+            ).trim()
+
+            env.IMAGE_TAG = "build-${BUILD_NUMBER}-${env.GIT_COMMIT_ID}"
+            env.IMAGE_URI = "${env.ECR_REGISTRY}/${env.ECR_REPOSITORY}:${env.IMAGE_TAG}"
+
+            echo "Branch: ${env.BUILD_BRANCH}"
+            echo "Commit: ${env.GIT_COMMIT_ID}"
+            echo "Image: ${env.IMAGE_URI}"
         }
+    }
+}
+
 
         // 2. CHECK JAVA AND MAVEN
         stage('Check Java Environment') {
@@ -306,23 +337,54 @@ pipeline {
         }
 
         
+// // 4. API INTEGRATION TESTING
+// stage('API Integration Testing') {
+//     when {
+//         expression {
+//             env.BUILD_BRANCH == 'develop' ||
+//             env.BUILD_BRANCH == 'main' ||
+//             env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+//             env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+//         }
+//     }
+
+//     steps {
+//         echo 'Starting API Integration Testing...'
+
+//         sh '''
+//             set -eu
+
+//             mvn -B -P integration-tests verify
+//         '''
+
+//         echo 'API Integration Testing completed successfully.'
+//     }
+
+//     post {
+//         always {
+//             junit(
+//                 testResults: 'target/failsafe-reports/TEST-*.xml',
+//                 allowEmptyResults: true
+//             )
+//         }
+//     }
+// }
+
 // 4. API INTEGRATION TESTING
 stage('API Integration Testing') {
     when {
         expression {
-            env.BUILD_BRANCH == 'develop' ||
-            env.BUILD_BRANCH == 'main' ||
+            env.BUILD_BRANCH in ['develop', 'main'] ||
             env.BUILD_BRANCH ==~ /^release\/.+$/ ||
             env.BUILD_BRANCH ==~ /^hotfix\/.+$/
         }
     }
 
     steps {
-        echo 'Starting API Integration Testing...'
+        echo "Starting API Integration Testing on ${env.BUILD_BRANCH}..."
 
         sh '''
             set -eu
-
             mvn -B -P integration-tests verify
         '''
 
@@ -338,6 +400,7 @@ stage('API Integration Testing') {
         }
     }
 }
+
 
         // // 5. SONARQUBE ANALYSIS
         // stage('SonarQube Analysis') {
