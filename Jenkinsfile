@@ -305,39 +305,39 @@ pipeline {
             }
         }
 
-        // 4. API INTEGRATION TESTING
-        stage('API Integration Testing') {
-            when {
-                expression {
-                    env.BUILD_BRANCH == 'develop' ||
-                    env.BUILD_BRANCH == 'main' ||
-                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
-                }
-            }
-
-            steps {
-                echo 'Running API integration tests...'
-
-                // Requires Maven Failsafe plugin and
-                // an integration-tests profile in pom.xml.
-
-                sh '''
-                    mvn -B -P integration-tests \
-                        failsafe:integration-test \
-                        failsafe:verify
-                '''
-            }
-
-            post {
-                always {
-                    junit(
-                        testResults: 'target/failsafe-reports/TEST-*.xml',
-                        allowEmptyResults: true
-                    )
-                }
-            }
+        
+// 4. API INTEGRATION TESTING
+stage('API Integration Testing') {
+    when {
+        expression {
+            env.BUILD_BRANCH == 'develop' ||
+            env.BUILD_BRANCH == 'main' ||
+            env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+            env.BUILD_BRANCH ==~ /^hotfix\/.+$/
         }
+    }
+
+    steps {
+        echo 'Starting API Integration Testing...'
+
+        sh '''
+            set -eu
+
+            mvn -B -P integration-tests verify
+        '''
+
+        echo 'API Integration Testing completed successfully.'
+    }
+
+    post {
+        always {
+            junit(
+                testResults: 'target/failsafe-reports/TEST-*.xml',
+                allowEmptyResults: true
+            )
+        }
+    }
+}
 
         // // 5. SONARQUBE ANALYSIS
         // stage('SonarQube Analysis') {
