@@ -215,7 +215,7 @@ pipeline {
         SONAR_PROJECT_KEY = 'employee-management-api'
         SONAR_PROJECT_NAME = 'EmployeeManagement'
 
-        AWS_REGION = 'us-east-1
+        AWS_REGION = 'us-east-1'
         AWS_ACCOUNT_ID = '188046727787'
         ECR_REPOSITORY = 'employee-management-api'
 
