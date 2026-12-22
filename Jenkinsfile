@@ -390,6 +390,7 @@ stage('Package Application') {
         stage('Archive Application') {
             when {
                 expression {
+                    env.BUILD_BRANCH == 'develop' ||
                     env.BUILD_BRANCH == 'main' ||
                     env.BUILD_BRANCH ==~ /^release\/.+$/ ||
                     env.BUILD_BRANCH ==~ /^hotfix\/.+$/
