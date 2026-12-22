@@ -339,9 +339,8 @@ pipeline {
             }
         }
 
-        // 5. PACKAGE APPLICATION
-        ```groovy
-// 7. PACKAGE APPLICATION
+        
+// 5. PACKAGE APPLICATION
 stage('Package Application') {
     when {
         expression {
