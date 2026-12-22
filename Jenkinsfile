@@ -410,6 +410,54 @@ stage('Package Application') {
             }
         }
 
+        // // 7. BUILD AND PUSH DOCKER IMAGE TO ECR
+        // stage('Build and Push Docker Image to ECR') {
+        //     when {
+        //         expression {
+        //             env.BUILD_BRANCH == 'develop' ||
+        //             env.BUILD_BRANCH == 'main' ||
+        //             env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+        //             env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+        //         }
+        //     }
+
+        //     steps {
+        //         echo 'Building and pushing Docker image to AWS ECR...'
+
+        //         withCredentials([
+        //             usernamePassword(
+        //                 credentialsId: 'aws-ecr-credentials',
+        //                 usernameVariable: 'AWS_ACCESS_KEY_ID',
+        //                 passwordVariable: 'AWS_SECRET_ACCESS_KEY'
+        //             )
+        //         ]) {
+        //             sh '''
+        //                 set -eu
+
+        //                 export AWS_DEFAULT_REGION="$AWS_REGION"
+
+        //                 echo "Checking AWS identity..."
+        //                 aws sts get-caller-identity
+
+        //                 echo "Checking ECR repository..."
+        //                 aws ecr describe-repositories \
+        //                     --repository-names "$ECR_REPOSITORY" \
+        //                     --region "$AWS_REGION"
+
+        //                 echo "Logging in to ECR..."
+        //                 aws ecr get-login-password \
+        //                     --region "$AWS_REGION" |
+        //                 mvn -B compile \
+        //                     com.google.cloud.tools:jib-maven-plugin:3.4.5:build \
+        //                     -Dimage="$IMAGE_URI" \
+        //                     -Djib.to.auth.username=AWS \
+        //                     -Djib.to.auth.password="$(aws ecr get-login-password --region "$AWS_REGION")"
+
+        //                 echo "Image pushed: $IMAGE_URI"
+        //             '''
+        //         }
+        //     }
+        // }
         // 7. BUILD AND PUSH DOCKER IMAGE TO ECR
         stage('Build and Push Docker Image to ECR') {
             when {
@@ -422,7 +470,7 @@ stage('Package Application') {
             }
 
             steps {
-                echo 'Building and pushing Docker image to AWS ECR...'
+                echo "Building and pushing Docker image: ${env.IMAGE_URI}"
 
                 withCredentials([
                     usernamePassword(
@@ -433,6 +481,7 @@ stage('Package Application') {
                 ]) {
                     sh '''
                         set -eu
+                        set +x
 
                         export AWS_DEFAULT_REGION="$AWS_REGION"
 
@@ -444,22 +493,26 @@ stage('Package Application') {
                             --repository-names "$ECR_REPOSITORY" \
                             --region "$AWS_REGION"
 
-                        echo "Logging in to ECR..."
-                        aws ecr get-login-password \
-                            --region "$AWS_REGION" |
+                        echo "Getting ECR authentication token..."
+                        ECR_PASSWORD=$(aws ecr get-login-password \
+                            --region "$AWS_REGION")
+
+                        echo "Building and pushing image using Jib..."
+
                         mvn -B compile \
                             com.google.cloud.tools:jib-maven-plugin:3.4.5:build \
                             -Dimage="$IMAGE_URI" \
                             -Djib.to.auth.username=AWS \
-                            -Djib.to.auth.password="$(aws ecr get-login-password --region "$AWS_REGION")"
+                            -Djib.to.auth.password="$ECR_PASSWORD"
 
-                        echo "Image pushed: $IMAGE_URI"
+                        unset ECR_PASSWORD
+
+                        echo "Docker image pushed successfully: $IMAGE_URI"
                     '''
                 }
             }
         }
-
-        // 8. VERIFY ECR IMAGE
+         // 8. VERIFY ECR IMAGE
         stage('Verify ECR Image') {
             when {
                 expression {
