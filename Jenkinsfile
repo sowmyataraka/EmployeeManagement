@@ -474,7 +474,7 @@ stage('Package Application') {
 
                 withCredentials([
                     usernamePassword(
-                        credentialsId: 'aws-ecr-credentials',
+                        credentialsId: 'aws-creds',
                         usernameVariable: 'AWS_ACCESS_KEY_ID',
                         passwordVariable: 'AWS_SECRET_ACCESS_KEY'
                     )
@@ -528,7 +528,7 @@ stage('Package Application') {
 
                 withCredentials([
                     usernamePassword(
-                        credentialsId: 'aws-ecr-credentials',
+                        credentialsId: 'aws-creds',
                         usernameVariable: 'AWS_ACCESS_KEY_ID',
                         passwordVariable: 'AWS_SECRET_ACCESS_KEY'
                     )
