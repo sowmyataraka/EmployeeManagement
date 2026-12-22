@@ -413,6 +413,7 @@ stage('Package Application') {
         stage('Build and Push Docker Image to ECR') {
             when {
                 expression {
+                    env.BUILD_BRANCH == 'develop' ||
                     env.BUILD_BRANCH == 'main' ||
                     env.BUILD_BRANCH ==~ /^release\/.+$/ ||
                     env.BUILD_BRANCH ==~ /^hotfix\/.+$/
@@ -461,6 +462,7 @@ stage('Package Application') {
         stage('Verify ECR Image') {
             when {
                 expression {
+                    env.BUILD_BRANCH == 'develop' ||
                     env.BUILD_BRANCH == 'main' ||
                     env.BUILD_BRANCH ==~ /^release\/.+$/ ||
                     env.BUILD_BRANCH ==~ /^hotfix\/.+$/
