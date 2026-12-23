@@ -216,7 +216,7 @@ pipeline {
 
         AWS_REGION = 'us-east-1'
         AWS_ACCOUNT_ID = '188046727787'
-        ECR_REPOSITORY = 'employee-management-api'
+        ECR_REPOSITORY = 'employee-management'
 
         ECR_REGISTRY = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
     }
