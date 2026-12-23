@@ -194,6 +194,7 @@
 //     }
 // }
 
+
 pipeline {
     agent any
 
@@ -260,6 +261,8 @@ pipeline {
         stage('Check Java Environment') {
             steps {
                 sh '''
+                    set -eu
+
                     echo "Checking Java Environment..."
                     echo "JAVA_HOME=$JAVA_HOME"
 
@@ -273,19 +276,19 @@ pipeline {
             }
         }
 
-        // 3. COMPILE AND TEST
-        stage('Compile and Test') {
+        // 3. COMPILE AND UNIT TEST
+        stage('Compile and Unit Test') {
             steps {
                 echo 'Compiling application and running unit tests...'
 
                 sh '''
-                    mvn -B clean \
-                    org.jacoco:jacoco-maven-plugin:0.8.13:prepare-agent \
-                    verify \
-                    org.jacoco:jacoco-maven-plugin:0.8.13:report
-                '''
+                    set -eu
 
-                sh '''
+                    mvn -B clean \
+                        org.jacoco:jacoco-maven-plugin:0.8.13:prepare-agent \
+                        verify \
+                        org.jacoco:jacoco-maven-plugin:0.8.13:report
+
                     test -s target/jacoco.exec
                     test -f target/site/jacoco/jacoco.xml
                     test -f target/site/jacoco/index.html
@@ -298,13 +301,14 @@ pipeline {
                 always {
                     junit(
                         testResults: 'target/surefire-reports/TEST-*.xml',
-                        allowEmptyResults: true
+                        allowEmptyResults: false
                     )
                 }
             }
         }
 
         // 4. API INTEGRATION TESTING
+        // Requires Maven Failsafe configuration in pom.xml.
         stage('API Integration Testing') {
             when {
                 expression {
@@ -316,15 +320,12 @@ pipeline {
             }
 
             steps {
-                echo 'Starting API Integration Testing...'
+                echo 'Running API integration tests...'
 
-                // Replace this command with your configured
-                // Maven integration-test profile when available.
                 sh '''
-                    mvn -B verify
+                    set -eu
+                    mvn -B failsafe:integration-test failsafe:verify
                 '''
-
-                echo 'API Integration Testing completed.'
             }
 
             post {
@@ -337,52 +338,45 @@ pipeline {
             }
         }
 
-        
-// 5. PACKAGE APPLICATION
-stage('Package Application') {
-    when {
-        expression {
-            env.BUILD_BRANCH == 'develop' ||
-            env.BUILD_BRANCH == 'main' ||
-            env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-            env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+        // 5. PACKAGE APPLICATION
+        stage('Package Application') {
+            when {
+                expression {
+                    env.BUILD_BRANCH == 'develop' ||
+                    env.BUILD_BRANCH == 'main' ||
+                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+                }
+            }
+
+            steps {
+                echo "Packaging application for ${env.BUILD_BRANCH}..."
+
+                sh '''
+                    set -eu
+
+                    mvn -B -DskipTests package
+
+                    JAR_FILE=$(find target -maxdepth 1 \
+                        -type f \
+                        -name '*.jar' \
+                        ! -name '*.original' \
+                        -print -quit)
+
+                    if [ -z "$JAR_FILE" ]; then
+                        echo "ERROR: Executable JAR not found!"
+                        exit 1
+                    fi
+
+                    echo "Generated JAR:"
+                    ls -lh "$JAR_FILE"
+
+                    jar tf "$JAR_FILE" | grep -q '^BOOT-INF/'
+
+                    echo "Application packaging completed."
+                '''
+            }
         }
-    }
-
-    steps {
-        echo "Packaging Employee Management API for ${env.BUILD_BRANCH}..."
-
-        sh '''
-            set -eu
-
-            echo "Building Spring Boot application..."
-
-            mvn -B -DskipTests package
-
-            echo "Checking generated executable JAR..."
-
-            JAR_FILE=$(find target -maxdepth 1 \
-                -type f \
-                -name '*.jar' \
-                ! -name '*.original' \
-                -print -quit)
-
-            if [ -z "$JAR_FILE" ]; then
-                echo "ERROR: No executable JAR generated!"
-                exit 1
-            fi
-
-            echo "Generated JAR:"
-            ls -lh "$JAR_FILE"
-
-            echo "Verifying Spring Boot JAR structure..."
-
-            jar tf "$JAR_FILE" | grep -q '^BOOT-INF/'
-
-            echo "Application packaging completed successfully."
-        '''
-    }
-}
 
         // 6. ARCHIVE APPLICATION
         stage('Archive Application') {
@@ -396,63 +390,105 @@ stage('Package Application') {
             }
 
             steps {
-                echo 'Archiving JAR file...'
+                echo 'Archiving application JAR...'
 
                 archiveArtifacts(
                     artifacts: 'target/*.jar',
+                    excludes: 'target/*.original',
                     allowEmptyArchive: false,
                     fingerprint: true
                 )
 
-                echo 'JAR archived successfully.'
+                echo 'Application JAR archived successfully.'
             }
         }
 
-        // 7. BUILD AND PUSH DOCKER IMAGE TO ECR
-stage('Build and Push Docker Image to ECR') {
-    when {
-        expression {
-            env.BUILD_BRANCH == 'develop' ||
-            env.BUILD_BRANCH == 'main' ||
-            env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-            env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+        // 7. BUILD AND PUSH DOCKER IMAGE TO AWS ECR
+        stage('Build and Push Docker Image to ECR') {
+            when {
+                expression {
+                    env.BUILD_BRANCH == 'develop' ||
+                    env.BUILD_BRANCH == 'main' ||
+                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+                }
+            }
+
+            steps {
+                echo "Building Docker image: ${env.IMAGE_URI}"
+
+                withCredentials([
+                    [$class: 'AmazonWebServicesCredentialsBinding',
+                     credentialsId: 'aws-creds']
+                ]) {
+                    sh '''
+                        set -eu
+
+                        export AWS_DEFAULT_REGION="$AWS_REGION"
+
+                        echo "Checking AWS identity..."
+                        aws sts get-caller-identity
+
+                        echo "Checking ECR repository..."
+                        aws ecr describe-repositories \
+                            --repository-names "$ECR_REPOSITORY" \
+                            --region "$AWS_REGION"
+
+                        echo "Logging into AWS ECR..."
+                        aws ecr get-login-password \
+                            --region "$AWS_REGION" |
+                        docker login \
+                            --username AWS \
+                            --password-stdin \
+                            "$ECR_REGISTRY"
+
+                        echo "Building Docker image..."
+                        docker build -t "$IMAGE_URI" .
+
+                        echo "Pushing Docker image..."
+                        docker push "$IMAGE_URI"
+
+                        echo "Docker image pushed successfully."
+                        echo "Image URI: $IMAGE_URI"
+                    '''
+                }
+            }
+        }
+
+        // 8. VERIFY DOCKER IMAGE IN ECR
+        stage('Verify ECR Image') {
+            when {
+                expression {
+                    env.BUILD_BRANCH == 'develop' ||
+                    env.BUILD_BRANCH == 'main' ||
+                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+                }
+            }
+
+            steps {
+                echo 'Verifying Docker image in AWS ECR...'
+
+                withCredentials([
+                    [$class: 'AmazonWebServicesCredentialsBinding',
+                     credentialsId: 'aws-creds']
+                ]) {
+                    sh '''
+                        set -eu
+
+                        export AWS_DEFAULT_REGION="$AWS_REGION"
+
+                        aws ecr describe-images \
+                            --repository-name "$ECR_REPOSITORY" \
+                            --image-ids imageTag="$IMAGE_TAG" \
+                            --region "$AWS_REGION"
+
+                        echo "ECR image verification successful."
+                    '''
+                }
+            }
         }
     }
-
-    steps {
-        echo "Building and pushing Docker image: ${env.IMAGE_URI}"
-
-        withCredentials([
-            [$class: 'AmazonWebServicesCredentialsBinding',
-             credentialsId: 'aws-creds']
-        ]) {
-            sh '''
-                set -eu
-
-                export AWS_DEFAULT_REGION="$AWS_REGION"
-
-                echo "Checking AWS identity..."
-                aws sts get-caller-identity
-
-                echo "Logging into AWS ECR..."
-                aws ecr get-login-password \
-                    --region "$AWS_REGION" |
-                docker login \
-                    --username AWS \
-                    --password-stdin \
-                    "$ECR_REGISTRY"
-
-                echo "Building Docker image..."
-                docker build -t "$IMAGE_URI" .
-
-                echo "Pushing Docker image..."
-                docker push "$IMAGE_URI"
-
-                echo "Docker image pushed successfully."
-            '''
-        }
-    }
-}
 
     // 9. POST ACTIONS
     post {
