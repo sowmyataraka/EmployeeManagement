@@ -258,22 +258,47 @@ pipeline {
             }
         }
 
+        // // 2. CHECK JAVA ENVIRONMENT
+        // stage('Check Java Environment') {
+        //     steps {
+        //         sh '''
+        //             echo "Checking Java Environment..."
+        //             echo "JAVA_HOME=$JAVA_HOME"
+
+        //             java -version
+        //             javac -version
+        //             mvn -version
+
+        //             java -version 2>&1 | grep '21'
+        //             javac -version 2>&1 | grep '21'
+        //         '''
+        //     }
+        // }
+        
         // 2. CHECK JAVA ENVIRONMENT
         stage('Check Java Environment') {
-            steps {
+           steps {
                 sh '''
-                    echo "Checking Java Environment..."
+                     echo "Checking Java Environment..."
+
+                    export JAVA_HOME=/usr/lib/jvm/java-21-amazon-corretto
+                    export PATH=$JAVA_HOME/bin:$PATH
+
                     echo "JAVA_HOME=$JAVA_HOME"
-
+                    echo "Java version:"
                     java -version
-                    javac -version
-                    mvn -version
 
-                    java -version 2>&1 | grep '21'
-                    javac -version 2>&1 | grep '21'
+                    echo "Java compiler:"
+                    javac -version
+
+                    echo "Maven version:"
+                    mvn -version
                 '''
-            }
-        }
+           }
+      }
+
+        
+
 
         // 3. COMPILE AND TEST
         stage('Compile and Test') {
