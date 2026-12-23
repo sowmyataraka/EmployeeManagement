@@ -456,43 +456,23 @@ pipeline {
             }
         }
 
-        // // 2. CHECK JAVA ENVIRONMENT
-        // stage('Check Java Environment') {
-        //     steps {
-        //         sh '''
-        //             echo "Checking Java Environment..."
-        //             echo "JAVA_HOME=$JAVA_HOME"
-
-        //             java -version
-        //             javac -version
-        //             mvn -version
-
-        //             java -version 2>&1 | grep '21'
-        //             javac -version 2>&1 | grep '21'
-        //         '''
-        //     }
-        // }
-        
         // 2. CHECK JAVA ENVIRONMENT
         stage('Check Java Environment') {
-    steps {
-        sh '''
-            set -e
+            steps {
+                sh '''
+                    echo "Checking Java Environment..."
+                    echo "JAVA_HOME=$JAVA_HOME"
 
-            export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-21.0.13.1.2-1.2.el9.x86_64
-            export PATH=$JAVA_HOME/bin:$PATH
+                    java -version
+                    javac -version
+                    mvn -version
 
-            echo "JAVA_HOME=$JAVA_HOME"
-
-            java -version
-            javac -version
-            mvn -version
-        '''
-    }
-}
-
+                    java -version 2>&1 | grep '21'
+                    javac -version 2>&1 | grep '21'
+                '''
+            }
+        }
         
-
 
         // 3. COMPILE AND TEST
         stage('Compile and Test') {
