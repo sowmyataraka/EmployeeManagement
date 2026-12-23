@@ -408,91 +408,55 @@ stage('Package Application') {
             }
         }
 
-        // // 7. BUILD AND PUSH DOCKER IMAGE TO ECR
-        // stage('Build and Push Docker Image to ECR') {
-        //     when {
-        //         expression {
-        //             env.BUILD_BRANCH == 'develop' ||
-        //             env.BUILD_BRANCH == 'main' ||
-        //             env.BUILD_BRANCH ==~ /^release\/.+$/ ||
-        //             env.BUILD_BRANCH ==~ /^hotfix\/.+$/
-        //         }
-        //     }
-
-        //     steps {
-        //         echo 'Building and pushing Docker image to AWS ECR...'
-
-        //         withCredentials([
-        //             usernamePassword(
-        //                 credentialsId: 'aws-ecr-credentials',
-        //                 usernameVariable: 'AWS_ACCESS_KEY_ID',
-        //                 passwordVariable: 'AWS_SECRET_ACCESS_KEY'
-        //             )
-        //         ]) {
-        //             sh '''
-        //                 set -eu
-
-        //                 export AWS_DEFAULT_REGION="$AWS_REGION"
-
-        //                 echo "Checking AWS identity..."
-        //                 aws sts get-caller-identity
-
-        //                 echo "Checking ECR repository..."
-        //                 aws ecr describe-repositories \
-        //                     --repository-names "$ECR_REPOSITORY" \
-        //                     --region "$AWS_REGION"
-
-        //                 echo "Logging in to ECR..."
-        //                 aws ecr get-login-password \
-        //                     --region "$AWS_REGION" |
-        //                 mvn -B compile \
-        //                     com.google.cloud.tools:jib-maven-plugin:3.4.5:build \
-        //                     -Dimage="$IMAGE_URI" \
-        //                     -Djib.to.auth.username=AWS \
-        //                     -Djib.to.auth.password="$(aws ecr get-login-password --region "$AWS_REGION")"
-
-        //                 echo "Image pushed: $IMAGE_URI"
-        //             '''
-        //         }
-        //     }
-        // }
         // 7. BUILD AND PUSH DOCKER IMAGE TO ECR
-        
-          stage('Build and Push Docker Image to ECR') {
-    steps {
-        echo "Building and pushing Docker image: ${DOCKER_IMAGE}"
+        stage('Build and Push Docker Image to ECR') {
+            when {
+                expression {
+                    env.BUILD_BRANCH == 'develop' ||
+                    env.BUILD_BRANCH == 'main' ||
+                    env.BUILD_BRANCH ==~ /^release\/.+$/ ||
+                    env.BUILD_BRANCH ==~ /^hotfix\/.+$/
+                }
+            }
 
-        withCredentials([
-            [$class: 'AmazonWebServicesCredentialsBinding',
-             credentialsId: 'aws-creds']
-        ]) {
-            sh '''
-                set -eu
+            steps {
+                echo 'Building and pushing Docker image to AWS ECR...'
 
-                echo "Authenticating with AWS ECR..."
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'aws-ecr-credentials',
+                        usernameVariable: 'AWS_ACCESS_KEY_ID',
+                        passwordVariable: 'AWS_SECRET_ACCESS_KEY'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
 
-                aws ecr get-login-password \
-                    --region us-east-1 | \
-                docker login \
-                    --username AWS \
-                    --password-stdin \
-                    188046727787.dkr.ecr.us-east-1.amazonaws.com
+                        export AWS_DEFAULT_REGION="$AWS_REGION"
 
-                echo "Building Docker image..."
+                        echo "Checking AWS identity..."
+                        aws sts get-caller-identity
 
-                docker build \
-                    -t ${DOCKER_IMAGE} .
+                        echo "Checking ECR repository..."
+                        aws ecr describe-repositories \
+                            --repository-names "$ECR_REPOSITORY" \
+                            --region "$AWS_REGION"
 
-                echo "Pushing Docker image to ECR..."
+                        echo "Logging in to ECR..."
+                        aws ecr get-login-password \
+                            --region "$AWS_REGION" |
+                        mvn -B compile \
+                            com.google.cloud.tools:jib-maven-plugin:3.4.5:build \
+                            -Dimage="$IMAGE_URI" \
+                            -Djib.to.auth.username=AWS \
+                            -Djib.to.auth.password="$(aws ecr get-login-password --region "$AWS_REGION")"
 
-                docker push ${DOCKER_IMAGE}
-
-                echo "Docker image pushed successfully."
-            '''
+                        echo "Image pushed: $IMAGE_URI"
+                    '''
+                }
+            }
         }
-    }
-}
-
+        
          // 8. VERIFY ECR IMAGE
         stage('Verify ECR Image') {
             when {
