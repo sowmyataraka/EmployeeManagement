@@ -8,7 +8,7 @@ A Spring Boot REST API using Java 21, Spring Data JPA, validation, Swagger UI, J
 - Maven 3.9+ (or add the Maven Wrapper)
 
 
-## 1. Run tests
+## 1. Run test cases
 
 ```bash
 mvn clean test
